@@ -4,28 +4,29 @@
  */
 window.APP_CONFIG = {
   INSTITUTION_NAME: 'Colegio Nuestra Señora de las Mercedes',
+  INSTITUTION_DOMAIN: 'nsmquilpue.cl',
   PLATFORM_TITLE: 'Evaluación Formativa Gamificada',
 
   // URL preconfigurada del Web App de Google Apps Script (termina en /exec)
   GAS_WEBAPP_URL: 'https://script.google.com/macros/s/AKfycbxF2sB3tzWRDHjoNHNzBTbGLGJyTwFaqNqtxbZ8YIF5N6DmyS7_VoXMT0U6acMZUNm8/exec',
 
-  // Opcional: Client ID OAuth Web de Google Identity Services (también puede venir desde health)
-  GOOGLE_CLIENT_ID: '',
+  // Client ID OAuth Web de Google Identity Services (público)
+  GOOGLE_CLIENT_ID: '1060236131046-cgt7aatfu75ivnqvhko36pjou8gakevc.apps.googleusercontent.com',
 
-  // Catálogo estándar de Educación Básica y Media
+  // Catálogo de cursos (un curso por nivel, Educación Básica y Media)
   CATALOGO_CURSOS: [
-    '1° Básico A', '1° Básico B',
-    '2° Básico A', '2° Básico B',
-    '3° Básico A', '3° Básico B',
-    '4° Básico A', '4° Básico B',
-    '5° Básico A', '5° Básico B',
-    '6° Básico A', '6° Básico B',
-    '7° Básico A', '7° Básico B',
-    '8° Básico A', '8° Básico B',
-    '1° Medio A', '1° Medio B',
-    '2° Medio A', '2° Medio B',
-    '3° Medio A', '3° Medio B',
-    '4° Medio A', '4° Medio B'
+    '1° Básico',
+    '2° Básico',
+    '3° Básico',
+    '4° Básico',
+    '5° Básico',
+    '6° Básico',
+    '7° Básico',
+    '8° Básico',
+    '1° Medio',
+    '2° Medio',
+    '3° Medio',
+    '4° Medio'
   ],
 
   CATALOGO_ASIGNATURAS: [

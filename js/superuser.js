@@ -108,7 +108,7 @@ window.SuperuserModule = (function () {
         <form id="whitelistAddForm" style="margin-bottom:16px;">
           <div class="form-group" style="margin-bottom:10px;">
             <label class="form-label" for="whitelistEmailsInput">Agregar uno o varios correos docentes</label>
-            <textarea id="whitelistEmailsInput" class="form-textarea" style="min-height:84px;" placeholder="Pegue uno por línea o separados por coma. Ej:&#10;maria.perez@colegio.cl&#10;juan.soto@colegio.cl"></textarea>
+            <textarea id="whitelistEmailsInput" class="form-textarea" style="min-height:84px;" placeholder="Pegue uno por línea o separados por coma. Ej:&#10;maria.perez@nsmquilpue.cl&#10;juan.soto@nsmquilpue.cl"></textarea>
           </div>
           <button type="submit" class="btn btn-primary">Autorizar correos docentes</button>
         </form>

@@ -100,7 +100,8 @@ window.AuthModule = (function () {
   }
 
   function getExpectedDomainHint() {
-    if (!serverConfig) return 'correo institucional';
+    const fallbackDomain = (window.APP_CONFIG && window.APP_CONFIG.INSTITUTION_DOMAIN) || 'nsmquilpue.cl';
+    if (!serverConfig) return '@' + fallbackDomain;
     if (activeRole === 'DOCENTE' && serverConfig.teacherDomain) {
       return '@' + serverConfig.teacherDomain;
     }
@@ -110,7 +111,7 @@ window.AuthModule = (function () {
     if (serverConfig.allowedDomain) {
       return '@' + serverConfig.allowedDomain;
     }
-    return 'correo institucional';
+    return '@' + fallbackDomain;
   }
 
   function renderRoleForm() {
@@ -126,7 +127,7 @@ window.AuthModule = (function () {
           </div>
           <div class="form-group">
             <label class="form-label" for="suEmail">Correo institucional</label>
-            <input id="suEmail" type="email" class="form-control" placeholder="utp@colegio.cl" required />
+            <input id="suEmail" type="email" class="form-control" placeholder="utp@nsmquilpue.cl" required />
           </div>
           <div class="form-group">
             <label class="form-label" for="suPassword">Contraseña de Superusuario</label>
@@ -161,7 +162,7 @@ window.AuthModule = (function () {
     const savedCourse = localStorage.getItem('efg_student_course') || window.APP_CONFIG.CATALOGO_CURSOS[0];
     const exampleEmail = domainHint.startsWith('@')
       ? ('nombre.apellido' + domainHint)
-      : 'nombre.apellido@colegio.cl';
+      : 'nombre.apellido@nsmquilpue.cl';
 
     body.innerHTML = `
       ${activeRole === 'ESTUDIANTE' ? `
