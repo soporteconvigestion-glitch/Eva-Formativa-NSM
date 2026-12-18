@@ -1,15 +1,24 @@
 /**
- * AUTH.JS — Autenticación institucional (Google Identity Services + Superusuario)
+ * AUTH.JS — Autenticación institucional separada por portal
+ * - Portal Estudiante (index.html): solo acceso Estudiante (sin pestañas de Docente/Superusuario)
+ * - Portal Docente (docente.html): acceso Docente y Superusuario (validado por dominio/servidor)
+ * - Sin recuadros técnicos de configuración de URL visibles para usuarios finales
  */
 window.AuthModule = (function () {
   const SESSION_KEY = 'efg_session_v1';
-  let activeRole = 'ESTUDIANTE';
+  const portalMode = (window.PORTAL_MODE || 'ESTUDIANTE').toUpperCase();
+  let activeRole = portalMode === 'DOCENTE' ? 'DOCENTE' : 'ESTUDIANTE';
   let serverConfig = null;
 
   function getSession() {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      // Evitar mezclar sesión de otro portal
+      if (portalMode === 'ESTUDIANTE' && parsed.rol !== 'ESTUDIANTE') return null;
+      if (portalMode === 'DOCENTE' && parsed.rol === 'ESTUDIANTE') return null;
+      return parsed;
     } catch (e) {
       return null;
     }
@@ -26,69 +35,34 @@ window.AuthModule = (function () {
 
   async function renderLogin() {
     const root = document.getElementById('appRoot');
-    const gasUrl = window.API.getBaseUrl();
+    const esc = window.API.escapeHtml;
+    const isTeacherPortal = portalMode === 'DOCENTE';
 
     root.innerHTML = `
       <div class="login-screen">
         <div class="login-card">
           <div class="login-brand">
             <img src="./icons/icon.svg" alt="Insignia institucional" />
-            <h1>${window.API.escapeHtml(window.APP_CONFIG.PLATFORM_TITLE)}</h1>
-            <p>${window.API.escapeHtml(window.APP_CONFIG.INSTITUTION_NAME)}</p>
-          </div>
-
-          <div id="gasConfigBanner" class="config-banner ${gasUrl ? 'hidden' : ''}">
-            <strong>Conexión pendiente:</strong> Pega la URL de tu Web App de Google Apps Script (<code>/exec</code>) para conectar la plataforma.
-            <div style="display:flex;gap:8px;margin-top:8px;">
-              <input id="gasUrlInput" type="url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${window.API.escapeHtml(gasUrl)}" />
-              <button id="btnSaveGasUrl" class="btn btn-primary btn-sm" type="button">Guardar</button>
+            <h1>${isTeacherPortal ? 'Portal Docente y Dirección' : esc(window.APP_CONFIG.PLATFORM_TITLE)}</h1>
+            <p>${esc(window.APP_CONFIG.INSTITUTION_NAME)}</p>
+            <div style="margin-top:10px;">
+              <span class="badge ${isTeacherPortal ? 'badge-info' : 'badge-success'}">
+                ${isTeacherPortal ? 'Acceso exclusivo equipo docente y UTP' : 'Acceso Estudiantes'}
+              </span>
             </div>
           </div>
 
-          <div class="role-tabs" role="tablist">
-            <button type="button" class="role-tab ${activeRole === 'ESTUDIANTE' ? 'active' : ''}" data-role="ESTUDIANTE">Estudiante</button>
-            <button type="button" class="role-tab ${activeRole === 'DOCENTE' ? 'active' : ''}" data-role="DOCENTE">Docente</button>
-            <button type="button" class="role-tab ${activeRole === 'SUPERUSUARIO' ? 'active' : ''}" data-role="SUPERUSUARIO">Superusuario</button>
-          </div>
-
-          <div id="loginRoleBody"></div>
-
-          ${gasUrl ? `
-            <div style="text-align:center;margin-top:16px;">
-              <button type="button" id="btnToggleGasConfig" class="btn btn-ghost btn-sm">Cambiar URL del servidor</button>
+          ${isTeacherPortal ? `
+            <div class="role-tabs" style="grid-template-columns:repeat(2,1fr);" role="tablist">
+              <button type="button" class="role-tab ${activeRole === 'DOCENTE' ? 'active' : ''}" data-role="DOCENTE">Docente</button>
+              <button type="button" class="role-tab ${activeRole === 'SUPERUSUARIO' ? 'active' : ''}" data-role="SUPERUSUARIO">Superusuario</button>
             </div>
           ` : ''}
+
+          <div id="loginRoleBody"></div>
         </div>
       </div>
     `;
-
-    bindLoginShellEvents();
-    await loadServerHealth();
-    renderRoleForm();
-  }
-
-  function bindLoginShellEvents() {
-    const saveBtn = document.getElementById('btnSaveGasUrl');
-    if (saveBtn) {
-      saveBtn.addEventListener('click', async function () {
-        const val = (document.getElementById('gasUrlInput').value || '').trim();
-        if (!val.startsWith('https://script.google.com/')) {
-          window.API.toast('Ingresa una URL válida de Google Apps Script (https://script.google.com/.../exec).', 'warning');
-          return;
-        }
-        window.API.setOverrideUrl(val);
-        window.API.toast('URL de servidor guardada.', 'success');
-        await renderLogin();
-      });
-    }
-
-    const toggleBtn = document.getElementById('btnToggleGasConfig');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', function () {
-        const banner = document.getElementById('gasConfigBanner');
-        if (banner) banner.classList.toggle('hidden');
-      });
-    }
 
     document.querySelectorAll('.role-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -99,6 +73,9 @@ window.AuthModule = (function () {
         renderRoleForm();
       });
     });
+
+    await loadServerHealth();
+    renderRoleForm();
   }
 
   async function loadServerHealth() {
@@ -122,18 +99,33 @@ window.AuthModule = (function () {
     ).trim();
   }
 
+  function getExpectedDomainHint() {
+    if (!serverConfig) return 'correo institucional';
+    if (activeRole === 'DOCENTE' && serverConfig.teacherDomain) {
+      return '@' + serverConfig.teacherDomain;
+    }
+    if (activeRole === 'ESTUDIANTE' && serverConfig.studentDomain) {
+      return '@' + serverConfig.studentDomain;
+    }
+    if (serverConfig.allowedDomain) {
+      return '@' + serverConfig.allowedDomain;
+    }
+    return 'correo institucional';
+  }
+
   function renderRoleForm() {
     const body = document.getElementById('loginRoleBody');
     if (!body) return;
+    const esc = window.API.escapeHtml;
 
     if (activeRole === 'SUPERUSUARIO') {
       body.innerHTML = `
         <form id="superuserLoginForm">
           <div class="alert alert-info">
-            Acceso restringido a Dirección / UTP / Administración. La contraseña se valida directamente en el servidor.
+            Acceso restringido a Dirección y UTP. La contraseña se valida de forma segura en el servidor.
           </div>
           <div class="form-group">
-            <label class="form-label" for="suEmail">Correo institucional (para registro de acceso)</label>
+            <label class="form-label" for="suEmail">Correo institucional</label>
             <input id="suEmail" type="email" class="form-control" placeholder="utp@colegio.cl" required />
           </div>
           <div class="form-group">
@@ -165,8 +157,11 @@ window.AuthModule = (function () {
     }
 
     const clientId = getClientId();
-    const allowedDomain = serverConfig && serverConfig.allowedDomain ? '@' + serverConfig.allowedDomain : 'tu correo institucional';
+    const domainHint = getExpectedDomainHint();
     const savedCourse = localStorage.getItem('efg_student_course') || window.APP_CONFIG.CATALOGO_CURSOS[0];
+    const exampleEmail = domainHint.startsWith('@')
+      ? ('nombre.apellido' + domainHint)
+      : 'nombre.apellido@colegio.cl';
 
     body.innerHTML = `
       ${activeRole === 'ESTUDIANTE' ? `
@@ -174,7 +169,7 @@ window.AuthModule = (function () {
           <label class="form-label" for="loginStudentCourse">Selecciona tu curso</label>
           <select id="loginStudentCourse" class="form-select">
             ${window.APP_CONFIG.CATALOGO_CURSOS.map(function (c) {
-              return `<option value="${window.API.escapeHtml(c)}" ${c === savedCourse ? 'selected' : ''}>${window.API.escapeHtml(c)}</option>`;
+              return `<option value="${esc(c)}" ${c === savedCourse ? 'selected' : ''}>${esc(c)}</option>`;
             }).join('')}
           </select>
         </div>
@@ -182,21 +177,20 @@ window.AuthModule = (function () {
 
       ${clientId ? `
         <div class="gis-container" id="gisButtonSlot"></div>
-        <p class="form-hint" style="text-align:center;">Usa tu cuenta institucional (${window.API.escapeHtml(allowedDomain)}).</p>
+        <p class="form-hint" style="text-align:center;">Inicia sesión con tu cuenta institucional (${esc(domainHint)}).</p>
       ` : `
         <form id="institutionalEmailForm">
           <div class="form-group">
-            <label class="form-label" for="loginEmail">Correo institucional (${window.API.escapeHtml(allowedDomain)})</label>
-            <input id="loginEmail" type="email" class="form-control" placeholder="nombre.apellido@colegio.cl" required />
+            <label class="form-label" for="loginEmail">Correo institucional (${esc(domainHint)})</label>
+            <input id="loginEmail" type="email" class="form-control" placeholder="${esc(exampleEmail)}" required />
           </div>
           <div class="form-group">
             <label class="form-label" for="loginName">Nombre y apellido</label>
             <input id="loginName" type="text" class="form-control" placeholder="Ej: Camila Rojas" required />
           </div>
           <button type="submit" class="btn btn-primary btn-block btn-lg">
-            Ingresar como ${activeRole === 'DOCENTE' ? 'Docente' : 'Estudiante'}
+            ${activeRole === 'DOCENTE' ? 'Ingresar al Panel Docente' : 'Comenzar'}
           </button>
-          <span class="form-hint">Cuando configures <code>GOOGLE_CLIENT_ID</code> en Apps Script aparecerá automáticamente el botón oficial "Iniciar sesión con Google".</span>
         </form>
       `}
     `;

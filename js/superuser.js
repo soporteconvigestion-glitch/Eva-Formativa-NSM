@@ -95,6 +95,59 @@ window.SuperuserModule = (function () {
       </div>
 
       <section class="card" style="margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;color:var(--brand-primary);">Lista blanca de docentes autorizados</h2>
+            <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted);">
+              Cuando hay al menos un correo activo en esta lista, solo esos correos podrán ingresar al Portal Docente (<code>docente.html</code>).
+            </p>
+          </div>
+          ${renderWhitelistBadge_(data.docentes_autorizados || [])}
+        </div>
+
+        <form id="whitelistAddForm" style="margin-bottom:16px;">
+          <div class="form-group" style="margin-bottom:10px;">
+            <label class="form-label" for="whitelistEmailsInput">Agregar uno o varios correos docentes</label>
+            <textarea id="whitelistEmailsInput" class="form-textarea" style="min-height:84px;" placeholder="Pegue uno por línea o separados por coma. Ej:&#10;maria.perez@colegio.cl&#10;juan.soto@colegio.cl"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Autorizar correos docentes</button>
+        </form>
+
+        ${(data.docentes_autorizados || []).length === 0 ? `
+          <p style="color:var(--text-muted);margin:0;">Aún no hay correos en la lista blanca. Agregue aquí los correos del equipo docente para bloquear cualquier acceso no autorizado.</p>
+        ` : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Correo autorizado</th>
+                  <th>Referencia</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(data.docentes_autorizados || []).map(function (item) {
+                  return `
+                    <tr>
+                      <td><strong>${esc(item.correo)}</strong></td>
+                      <td>${esc(item.nombre_referencia || '—')}</td>
+                      <td><span class="badge ${item.activo ? 'badge-success' : 'badge-neutral'}">${item.activo ? 'Autorizado' : 'Desactivado'}</span></td>
+                      <td>
+                        <button type="button" class="btn btn-outline btn-sm btn-toggle-wl" data-mail="${esc(item.correo)}" data-next="${item.activo ? '0' : '1'}">
+                          ${item.activo ? 'Desactivar' : 'Activar'}
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </section>
+
+      <section class="card" style="margin-bottom:20px;">
         <h2 style="margin-top:0;color:var(--brand-primary);">Consolidado de docentes activos</h2>
         ${data.docentes.length === 0 ? '<p style="color:var(--text-muted);">Sin docentes registrados aún.</p>' : `
           <div class="table-wrap">
@@ -201,6 +254,60 @@ window.SuperuserModule = (function () {
         `}
       </section>
     `;
+
+    bindWhitelistEvents();
+  }
+
+  function renderWhitelistBadge_(list) {
+    const activeCount = (list || []).filter(function (x) { return x.activo; }).length;
+    if (activeCount > 0) {
+      return '<span class="badge badge-success">Protección ACTIVA (' + activeCount + ' docentes)</span>';
+    }
+    return '<span class="badge badge-warning">Lista vacía (sin restricción por lista aún)</span>';
+  }
+
+  function bindWhitelistEvents() {
+    const form = document.getElementById('whitelistAddForm');
+    if (form) {
+      form.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        const correos = (document.getElementById('whitelistEmailsInput').value || '').trim();
+        if (!correos) {
+          window.API.toast('Ingrese al menos un correo docente.', 'warning');
+          return;
+        }
+        try {
+          const res = await window.API.post('superuser_add_authorized_teachers', {
+            superuserToken: state.session.superuserToken,
+            correos: correos
+          }, { loadingText: 'Guardando correos autorizados...' });
+          state.dashboard.docentes_autorizados = res.docentes_autorizados;
+          window.API.toast('Autorizados: ' + res.agregados + ' nuevos, ' + res.reactivados + ' reactivados.', 'success');
+          renderDashboard(state.dashboard);
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    }
+
+    document.querySelectorAll('.btn-toggle-wl').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const correo = btn.getAttribute('data-mail');
+        const nextActive = btn.getAttribute('data-next') === '1';
+        try {
+          const res = await window.API.post('superuser_toggle_authorized_teacher', {
+            superuserToken: state.session.superuserToken,
+            correo: correo,
+            activo: nextActive
+          }, { loadingText: 'Actualizando estado del docente...' });
+          state.dashboard.docentes_autorizados = res.docentes_autorizados;
+          window.API.toast(nextActive ? 'Docente reactivado.' : 'Acceso docente desactivado.', 'success');
+          renderDashboard(state.dashboard);
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
   }
 
   function printGlobalReport() {

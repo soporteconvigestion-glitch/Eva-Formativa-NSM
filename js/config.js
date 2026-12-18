@@ -6,8 +6,8 @@ window.APP_CONFIG = {
   INSTITUTION_NAME: 'Colegio Nuestra Señora de las Mercedes',
   PLATFORM_TITLE: 'Evaluación Formativa Gamificada',
 
-  // Pega aquí la URL de tu Web App de Google Apps Script (termina en /exec)
-  GAS_WEBAPP_URL: '',
+  // URL preconfigurada del Web App de Google Apps Script (termina en /exec)
+  GAS_WEBAPP_URL: 'https://script.google.com/macros/s/AKfycbxF2sB3tzWRDHjoNHNzBTbGLGJyTwFaqNqtxbZ8YIF5N6DmyS7_VoXMT0U6acMZUNm8/exec',
 
   // Opcional: Client ID OAuth Web de Google Identity Services (también puede venir desde health)
   GOOGLE_CLIENT_ID: '',
