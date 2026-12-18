@@ -1,0 +1,108 @@
+/* ============================================================================
+ * PRINT.CSS — Informes imprimibles limpios (Individual Docente y Global UTP)
+ * ============================================================================ */
+
+#printArea {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 14mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 11pt;
+  }
+
+  #appRoot,
+  .modal-backdrop,
+  .loading-overlay,
+  .toast-container,
+  .no-print {
+    display: none !important;
+  }
+
+  #printArea {
+    display: block !important;
+    width: 100%;
+  }
+
+  .print-letterhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #1E3A5F;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+
+  .print-letterhead h1 {
+    margin: 0 0 4px;
+    font-size: 15pt;
+    color: #1E3A5F;
+  }
+
+  .print-letterhead p {
+    margin: 0;
+    font-size: 9.5pt;
+    color: #334155;
+  }
+
+  .print-meta-box {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 18px;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 10pt;
+  }
+
+  .print-section-title {
+    font-size: 12pt;
+    color: #1E3A5F;
+    border-bottom: 1px solid #CBD5E1;
+    padding-bottom: 4px;
+    margin: 18px 0 10px;
+  }
+
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    font-size: 9.5pt;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #CBD5E1;
+    padding: 6px 8px;
+    text-align: left;
+  }
+
+  .print-table th {
+    background: #F1F5F9;
+    font-weight: 700;
+  }
+
+  .print-signatures {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 40px;
+    margin-top: 38px;
+    page-break-inside: avoid;
+  }
+
+  .print-sign-line {
+    border-top: 1px solid #334155;
+    padding-top: 6px;
+    text-align: center;
+    font-size: 9.5pt;
+  }
+}

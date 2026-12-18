@@ -1,0 +1,335 @@
+/* ============================================================================
+ * TEACHER.CSS — Entorno formal pedagógico (Escritorio Docente y Superusuario)
+ * ============================================================================ */
+
+.teacher-app {
+  min-height: 100vh;
+  background: #F1F5F9;
+  color: var(--text-main);
+}
+
+.teacher-header {
+  background: var(--brand-primary);
+  color: #FFFFFF;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.teacher-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.teacher-header-brand h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.teacher-header-brand span {
+  display: block;
+  font-size: 0.8rem;
+  color: #BFDBFE;
+}
+
+.teacher-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-help-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 2px solid #93C5FD;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-help-circle:hover {
+  background: #FFFFFF;
+  color: var(--brand-primary);
+}
+
+.teacher-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+}
+
+/* Navegación por pestañas */
+.teacher-nav {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.teacher-nav-btn {
+  padding: 11px 18px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.teacher-nav-btn.active {
+  color: var(--brand-primary);
+  border-bottom-color: var(--brand-accent);
+}
+
+/* Onboarding multiselección */
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.checkbox-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.checkbox-pill:has(input:checked) {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent-soft);
+  font-weight: 600;
+}
+
+/* Stepper del asistente de 3 pasos */
+.wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.wizard-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.wizard-step.active {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent-soft);
+  color: var(--brand-primary);
+}
+
+.wizard-step.done {
+  border-color: #86EFAC;
+  background: #F0FDF4;
+  color: #166534;
+}
+
+.wizard-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.wizard-step.active .wizard-step-num {
+  background: var(--brand-accent);
+  color: #FFFFFF;
+}
+
+.wizard-step.done .wizard-step-num {
+  background: var(--success);
+  color: #FFFFFF;
+}
+
+/* Selector de origen de guía (Paso 1) */
+.source-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.source-tab {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.source-tab.active {
+  background: var(--brand-primary);
+  color: #FFFFFF;
+  border-color: var(--brand-primary);
+}
+
+/* Grid de configuración (Paso 2) */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+/* Tarjetas visuales de revisión (Paso 3) */
+.review-item-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.review-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-option-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: #F8FAFC;
+}
+
+.review-option-row.is-correct {
+  border-color: #86EFAC;
+  background: #F0FDF4;
+}
+
+.review-option-row.needs-review {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+}
+
+/* KPIs y gráficos de barras CSS */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.kpi-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kpi-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  margin-top: 4px;
+}
+
+.bar-chart-row {
+  margin-bottom: 12px;
+}
+
+.bar-chart-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  margin-bottom: 4px;
+}
+
+.bar-chart-track {
+  width: 100%;
+  height: 12px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-chart-fill {
+  height: 100%;
+  background: var(--brand-accent);
+  border-radius: 999px;
+}
+.bar-chart-fill.success { background: var(--success); }
+.bar-chart-fill.warning { background: #D97706; }
+
+/* Guía de ayuda paso a paso */
+.help-step {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px;
+  background: #F8FAFC;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.help-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--brand-primary);
+  color: #FFFFFF;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}

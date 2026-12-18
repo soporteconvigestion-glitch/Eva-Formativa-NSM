@@ -1,0 +1,590 @@
+/* ============================================================================
+ * STUDENT.CSS — Entorno móvil vertical gamificado + Skin Inclusiva
+ * ============================================================================ */
+
+.student-app {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #0F172A 0%, #1E293B 45%, #0F172A 100%);
+  color: #F8FAFC;
+  padding-bottom: 48px;
+}
+
+.student-shell {
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 14px 16px;
+}
+
+/* Barra superior estudiante */
+.student-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  position: sticky;
+  top: 8px;
+  z-index: 50;
+  backdrop-filter: blur(8px);
+}
+
+.student-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.student-user-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student-user-course {
+  font-size: 0.78rem;
+  color: #93C5FD;
+}
+
+.student-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Interruptor Skin Inclusiva */
+.inclusive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: #F8FAFC;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inclusive-toggle[aria-pressed="true"] {
+  background: #FDE68A;
+  color: #1E242B;
+  border-color: #D97706;
+}
+
+/* HUD de juego */
+.game-hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.hud-pill {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  border-radius: 14px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.hud-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94A3B8;
+}
+
+.hud-value {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #FACC15;
+}
+
+.hud-pill.streak .hud-value {
+  color: #FB923C;
+}
+
+.hud-pill.progress-pill .hud-value {
+  color: #38BDF8;
+}
+
+/* Barra de progreso */
+.game-progress-track {
+  width: 100%;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.game-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38BDF8, #4ADE80);
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tarjeta de evaluación en lobby */
+.student-lobby-card {
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.student-lobby-card h3 {
+  margin: 6px 0 8px;
+  font-size: 1.1rem;
+  color: #FFFFFF;
+}
+
+.student-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #CBD5E1;
+  margin-bottom: 14px;
+}
+
+.chip-filter-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.chip-filter {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: #E2E8F0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip-filter.active {
+  background: #38BDF8;
+  color: #0F172A;
+  border-color: #38BDF8;
+}
+
+/* Tarjeta de pregunta activa */
+.question-card {
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 20px;
+  padding: 20px 18px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+  animation: cardPop 0.24s ease;
+}
+
+@keyframes cardPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.question-type-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7DD3FC;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+
+.question-stem {
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 0 0 16px;
+  color: #FFFFFF;
+}
+
+.question-instruction {
+  font-size: 0.85rem;
+  color: #94A3B8;
+  margin: -10px 0 14px;
+}
+
+/* Opciones tocables */
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-btn {
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.65);
+  color: #F8FAFC;
+  font-size: 0.98rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.option-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.option-btn.selected {
+  border-color: #38BDF8;
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.option-btn.correct {
+  border-color: #4ADE80;
+  background: rgba(34, 197, 94, 0.2);
+}
+
+.option-btn.wrong {
+  border-color: #F87171;
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.option-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid #94A3B8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.option-btn.selected .option-check {
+  background: #38BDF8;
+  border-color: #38BDF8;
+  color: #0F172A;
+}
+
+/* Completar con banco de fichas tocables */
+.blank-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  padding: 2px 12px;
+  margin: 0 4px;
+  border-bottom: 3px dashed #38BDF8;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #7DD3FC;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.blank-slot.filled {
+  border-bottom-style: solid;
+  background: #38BDF8;
+  color: #0F172A;
+}
+
+.chip-bank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.chip-token {
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.75);
+  color: #FFFFFF;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip-token.used {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+/* Relacionar conceptos */
+.match-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.match-section-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94A3B8;
+  margin-bottom: 6px;
+}
+
+.match-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  color: #F8FAFC;
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.match-item.active {
+  border-color: #FACC15;
+  background: rgba(250, 204, 21, 0.16);
+}
+
+.match-item.paired {
+  border-color: #38BDF8;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.match-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #38BDF8;
+  color: #0F172A;
+  font-weight: 800;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+/* Panel de retroalimentación obligatoria */
+.feedback-panel {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+}
+
+.feedback-panel.ok {
+  background: rgba(21, 128, 61, 0.22);
+  border-color: #4ADE80;
+  color: #DCFCE7;
+}
+
+.feedback-panel.fail {
+  background: rgba(185, 28, 28, 0.22);
+  border-color: #F87171;
+  color: #FEE2E2;
+}
+
+.feedback-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.feedback-points {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.feedback-panel.ok .feedback-points { background: #22C55E; color: #052E16; }
+.feedback-panel.fail .feedback-points { background: #EF4444; color: #FFFFFF; }
+
+.feedback-ref {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.84rem;
+  opacity: 0.92;
+}
+
+.game-actions-footer {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* Resumen final de intento */
+.summary-card {
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 20px;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.summary-score-big {
+  font-size: 3rem;
+  font-weight: 900;
+  color: #FACC15;
+  line-height: 1.1;
+  margin: 8px 0;
+}
+
+.summary-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.summary-stat {
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+/* ============================================================================
+ * SKIN INCLUSIVA (Neurodivergencia / Alta legibilidad / Cero animaciones)
+ * ============================================================================ */
+
+.student-app.skin-inclusive {
+  background: #FAF6EE !important;
+  color: #1E242B !important;
+  line-height: 1.75;
+  letter-spacing: 0.015em;
+}
+
+.student-app.skin-inclusive *,
+.student-app.skin-inclusive *::before,
+.student-app.skin-inclusive *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.student-app.skin-inclusive .student-topbar,
+.student-app.skin-inclusive .student-lobby-card,
+.student-app.skin-inclusive .question-card,
+.student-app.skin-inclusive .summary-card,
+.student-app.skin-inclusive .hud-pill {
+  background: #FFFDF8 !important;
+  color: #1E242B !important;
+  border: 2px solid #D6CFC2 !important;
+  box-shadow: none !important;
+}
+
+.student-app.skin-inclusive .student-user-course,
+.student-app.skin-inclusive .hud-label,
+.student-app.skin-inclusive .question-instruction,
+.student-app.skin-inclusive .student-meta-row,
+.student-app.skin-inclusive .match-section-label {
+  color: #4A5568 !important;
+}
+
+.student-app.skin-inclusive .question-stem,
+.student-app.skin-inclusive .student-lobby-card h3 {
+  color: #1E242B !important;
+  line-height: 1.75 !important;
+}
+
+.student-app.skin-inclusive .hud-value,
+.student-app.skin-inclusive .summary-score-big {
+  color: #1E3A5F !important;
+}
+
+.student-app.skin-inclusive .game-progress-track {
+  background: #E7E0D3 !important;
+}
+
+.student-app.skin-inclusive .game-progress-fill {
+  background: #2B6CB0 !important;
+}
+
+.student-app.skin-inclusive .question-type-badge {
+  background: #EBF4FF !important;
+  color: #1E3A5F !important;
+}
+
+.student-app.skin-inclusive .option-btn,
+.student-app.skin-inclusive .chip-token,
+.student-app.skin-inclusive .match-item,
+.student-app.skin-inclusive .chip-filter {
+  background: #FFFFFF !important;
+  color: #1E242B !important;
+  border: 2px solid #B8B0A0 !important;
+  line-height: 1.7;
+}
+
+.student-app.skin-inclusive .option-btn.selected,
+.student-app.skin-inclusive .match-item.active,
+.student-app.skin-inclusive .match-item.paired,
+.student-app.skin-inclusive .chip-filter.active {
+  background: #EBF4FF !important;
+  border-color: #1E3A5F !important;
+  color: #1E242B !important;
+}
+
+.student-app.skin-inclusive .blank-slot {
+  background: #EBF4FF !important;
+  color: #1E3A5F !important;
+  border-bottom-color: #1E3A5F !important;
+}
+
+.student-app.skin-inclusive .feedback-panel.ok {
+  background: #EDF7ED !important;
+  border-color: #2E7D32 !important;
+  color: #1B4332 !important;
+}
+
+.student-app.skin-inclusive .feedback-panel.fail {
+  background: #FDF2F2 !important;
+  border-color: #B91C1C !important;
+  color: #7F1D1D !important;
+}
+
+.student-app.skin-inclusive .feedback-ref {
+  border-top-color: #D6CFC2 !important;
+}
+
+.student-app.skin-inclusive .summary-stat {
+  background: #F4EFE6 !important;
+  color: #1E242B !important;
+}
+
+/* Ocultar rachas/temporizadores cuando está activado en Skin Inclusiva */
+.student-app.hide-stressors .stressor-el {
+  display: none !important;
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Evaluación Formativa Gamificada",
+  "short_name": "EvalFormativa",
+  "description": "Plataforma institucional de evaluación formativa con modo estudiante gamificado, Skin Inclusiva y panel pedagógico docente.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F172A",
+  "theme_color": "#1E3A5F",
+  "lang": "es-CL",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

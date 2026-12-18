@@ -1,0 +1,1390 @@
+/**
+ * TEACHER.JS — Vista Docente (Escritorio, lenguaje 100% pedagógico formal)
+ * - Onboarding multi-asignatura y multi-curso con asignatura principal
+ * - Botón de Ayuda (?) paso a paso + leyendas contextuales
+ * - Asistente de 3 pasos ("Subir Contenido") con 1 llamada a Gemini
+ * - Revisión visual por tarjetas, edición local (0 Gemini), alerta "Revisar feedback"
+ * - Panel de Monitoreo por curso/asignatura + Informe individual imprimible (@media print)
+ */
+window.TeacherModule = (function () {
+  let state = {
+    session: null,
+    perfil: null,
+    activeTab: 'wizard', // 'wizard' | 'list' | 'monitoring' | 'profile'
+    wizardStep: 1, // 1 | 2 | 3
+    sourceType: 'upload', // 'upload' | 'drive' | 'text'
+    extractedText: '',
+    extractStats: null,
+    draft: null, // { eval_id, version, estado, curso, asignatura, titulo, puntos_acierto, penalizacion_error, mazo, validacion }
+    editingQId: null,
+    evaluations: [],
+    monitoringData: null,
+    monitoringFilters: { curso: '', asignatura: '', eval_id: '' }
+  };
+
+  function mount(session) {
+    state.session = session;
+    state.perfil = session.perfilDocente || null;
+
+    if (!state.perfil || !state.perfil.asignaturas || !state.perfil.cursos) {
+      state.activeTab = 'profile';
+    } else {
+      state.activeTab = 'wizard';
+      state.monitoringFilters.curso = state.perfil.cursos[0] || '';
+      state.monitoringFilters.asignatura = state.perfil.asignatura_principal || state.perfil.asignaturas[0] || '';
+    }
+
+    renderShell();
+    renderActiveTab();
+  }
+
+  function renderShell() {
+    const root = document.getElementById('appRoot');
+    const esc = window.API.escapeHtml;
+    const nombre = (state.perfil && state.perfil.nombre) || state.session.nombre || state.session.correo;
+    const isOnboarded = Boolean(state.perfil && state.perfil.asignaturas && state.perfil.asignaturas.length);
+
+    root.innerHTML = `
+      <div class="teacher-app">
+        <header class="teacher-header">
+          <div class="teacher-header-brand">
+            <img src="./icons/icon.svg" alt="Insignia" style="width:38px;height:38px;" />
+            <div>
+              <h1>Panel Docente — Evaluación Formativa</h1>
+              <span>${esc(window.APP_CONFIG.INSTITUTION_NAME)} · ${esc(nombre)}</span>
+            </div>
+          </div>
+          <div class="teacher-header-actions">
+            <button id="btnTeacherHelp" type="button" class="btn-help-circle" title="Ayuda paso a paso" aria-label="Abrir guía de ayuda docente">?</button>
+            ${isOnboarded ? '<button id="btnTeacherProfileTop" type="button" class="btn btn-outline btn-sm">Mi Perfil</button>' : ''}
+            <button id="btnTeacherLogout" type="button" class="btn btn-outline btn-sm">Cerrar sesión</button>
+          </div>
+        </header>
+
+        <div class="teacher-container">
+          ${isOnboarded ? `
+            <nav class="teacher-nav" role="tablist">
+              <button type="button" class="teacher-nav-btn ${state.activeTab === 'wizard' ? 'active' : ''}" data-tab="wizard">Subir Contenido</button>
+              <button type="button" class="teacher-nav-btn ${state.activeTab === 'list' ? 'active' : ''}" data-tab="list">Mis Evaluaciones</button>
+              <button type="button" class="teacher-nav-btn ${state.activeTab === 'monitoring' ? 'active' : ''}" data-tab="monitoring">Panel de Monitoreo</button>
+            </nav>
+          ` : ''}
+
+          <main id="teacherMain"></main>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btnTeacherHelp').addEventListener('click', openHelpModal);
+    document.getElementById('btnTeacherLogout').addEventListener('click', function () {
+      window.AuthModule.logout();
+    });
+
+    const profileBtn = document.getElementById('btnTeacherProfileTop');
+    if (profileBtn) {
+      profileBtn.addEventListener('click', function () {
+        state.activeTab = 'profile';
+        renderShell();
+        renderActiveTab();
+      });
+    }
+
+    document.querySelectorAll('.teacher-nav-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.activeTab = btn.getAttribute('data-tab');
+        renderShell();
+        renderActiveTab();
+      });
+    });
+  }
+
+  function openHelpModal() {
+    window.API.openModal('Guía rápida para docentes (paso a paso)', `
+      <p style="margin-top:0;color:#475569;">Esta plataforma le permite transformar cualquier guía de estudio en una evaluación formativa interactiva con retroalimentación inmediata para sus estudiantes.</p>
+
+      <div class="help-step">
+        <span class="help-step-num">1</span>
+        <div>
+          <strong>Subir guía de estudio</strong>
+          <p style="margin:4px 0 0;font-size:0.9rem;">En la pestaña <em>Subir Contenido</em>, seleccione un archivo PDF, Word (.docx) o TXT desde su computador, indique un archivo de Google Drive o pegue el texto directamente.</p>
+        </div>
+      </div>
+
+      <div class="help-step">
+        <span class="help-step-num">2</span>
+        <div>
+          <strong>Configurar la evaluación formativa</strong>
+          <p style="margin:4px 0 0;font-size:0.9rem;">Elija el curso, la asignatura, la cantidad de ítems, los tipos de pregunta deseados y el puntaje por acierto/error. Luego presione <em>Generar borrador</em>.</p>
+        </div>
+      </div>
+
+      <div class="help-step">
+        <span class="help-step-num">3</span>
+        <div>
+          <strong>Revisar tarjetas y publicar al curso</strong>
+          <p style="margin:4px 0 0;font-size:0.9rem;">Revise cada ítem en formato legible. Puede editar textos o respuestas correctas sin volver a usar la IA, regenerar una pregunta puntual o eliminar ítems. Cuando esté conforme, presione <em>Publicar al curso</em>.</p>
+        </div>
+      </div>
+
+      <div class="help-step">
+        <span class="help-step-num">4</span>
+        <div>
+          <strong>Monitorear progreso e imprimir informes</strong>
+          <p style="margin:4px 0 0;font-size:0.9rem;">En <em>Panel de Monitoreo</em> consulte qué estudiantes ingresaron, cuántas evaluaciones completaron, sus intentos, puntajes y áreas por reforzar. Use el botón <em>Imprimir informe individual</em> para entrevistas con apoderados o reuniones de UTP.</p>
+        </div>
+      </div>
+    `);
+  }
+
+  function renderActiveTab() {
+    if (state.activeTab === 'profile') {
+      renderOnboardingProfile();
+    } else if (state.activeTab === 'wizard') {
+      renderWizard();
+    } else if (state.activeTab === 'list') {
+      loadAndRenderEvaluationsList();
+    } else if (state.activeTab === 'monitoring') {
+      renderMonitoringShell();
+    }
+  }
+
+  /* ==========================================================================
+   * ONBOARDING / PERFIL DOCENTE (Multi-asignatura y Multi-curso)
+   * ========================================================================== */
+
+  function renderOnboardingProfile() {
+    const main = document.getElementById('teacherMain');
+    const esc = window.API.escapeHtml;
+    const p = state.perfil || {
+      nombre: state.session.nombre || '',
+      asignaturas: [],
+      cursos: [],
+      asignatura_principal: ''
+    };
+
+    main.innerHTML = `
+      <div class="card">
+        <h2 style="margin-top:0;color:var(--brand-primary);">Configuración inicial del perfil docente</h2>
+        <p style="color:var(--text-muted);margin-top:-6px;">Seleccione las asignaturas y cursos en los que imparte clases. Esta configuración quedará guardada automáticamente para sus próximos ingresos.</p>
+
+        <form id="teacherProfileForm">
+          <div class="form-group">
+            <label class="form-label" for="profNombre">Nombre completo del docente</label>
+            <input id="profNombre" type="text" class="form-control" value="${esc(p.nombre)}" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Asignaturas que imparte (selección múltiple)</label>
+            <span class="form-hint">Marque una o más asignaturas según su carga horaria.</span>
+            <div class="checkbox-grid" id="profAsignaturasGrid">
+              ${window.APP_CONFIG.CATALOGO_ASIGNATURAS.map(function (a) {
+                const checked = (p.asignaturas || []).indexOf(a) !== -1;
+                return `
+                  <label class="checkbox-pill">
+                    <input type="checkbox" name="asignaturas" value="${esc(a)}" ${checked ? 'checked' : ''} />
+                    <span>${esc(a)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="profAsignaturaPrincipal">Asignatura principal por defecto</label>
+            <select id="profAsignaturaPrincipal" class="form-select"></select>
+            <span class="form-hint">Se preseleccionará automáticamente cada vez que cree una nueva evaluación formativa.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Cursos a cargo (selección múltiple)</label>
+            <span class="form-hint">Puede seleccionar cursos de Educación Básica y/o Educación Media.</span>
+            <div class="checkbox-grid">
+              ${window.APP_CONFIG.CATALOGO_CURSOS.map(function (c) {
+                const checked = (p.cursos || []).indexOf(c) !== -1;
+                return `
+                  <label class="checkbox-pill">
+                    <input type="checkbox" name="cursos" value="${esc(c)}" ${checked ? 'checked' : ''} />
+                    <span>${esc(c)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+            <button type="submit" class="btn btn-primary btn-lg">Guardar perfil docente</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    function refreshPrincipalOptions() {
+      const selected = Array.from(document.querySelectorAll('input[name="asignaturas"]:checked')).map(function (el) { return el.value; });
+      const selEl = document.getElementById('profAsignaturaPrincipal');
+      const currentVal = selEl.value || p.asignatura_principal;
+      if (selected.length === 0) {
+        selEl.innerHTML = '<option value="">Seleccione primero al menos una asignatura</option>';
+        return;
+      }
+      selEl.innerHTML = selected.map(function (a) {
+        return `<option value="${esc(a)}" ${a === currentVal ? 'selected' : ''}>${esc(a)}</option>`;
+      }).join('');
+    }
+
+    refreshPrincipalOptions();
+    document.querySelectorAll('input[name="asignaturas"]').forEach(function (chk) {
+      chk.addEventListener('change', refreshPrincipalOptions);
+    });
+
+    document.getElementById('teacherProfileForm').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      const nombre = document.getElementById('profNombre').value.trim();
+      const asignaturas = Array.from(document.querySelectorAll('input[name="asignaturas"]:checked')).map(function (el) { return el.value; });
+      const cursos = Array.from(document.querySelectorAll('input[name="cursos"]:checked')).map(function (el) { return el.value; });
+      const asignaturaPrincipal = document.getElementById('profAsignaturaPrincipal').value;
+
+      if (asignaturas.length === 0 || cursos.length === 0) {
+        window.API.toast('Debe seleccionar al menos una asignatura y un curso.', 'warning');
+        return;
+      }
+
+      try {
+        const saved = await window.API.post('docente_save_profile', {
+          correo: state.session.correo,
+          nombre: nombre,
+          asignaturas: asignaturas,
+          cursos: cursos,
+          asignatura_principal: asignaturaPrincipal
+        }, { loadingText: 'Guardando perfil docente...' });
+
+        state.perfil = saved;
+        state.session.perfilDocente = saved;
+        state.session.nombre = saved.nombre;
+        state.session.docenteRegistrado = true;
+        window.AuthModule.saveSession(state.session);
+
+        state.monitoringFilters.curso = saved.cursos[0] || '';
+        state.monitoringFilters.asignatura = saved.asignatura_principal || saved.asignaturas[0] || '';
+        state.activeTab = 'wizard';
+        window.API.toast('Perfil docente guardado correctamente.', 'success');
+        renderShell();
+        renderActiveTab();
+      } catch (err) {
+        window.API.toast(err.message, 'error');
+      }
+    });
+  }
+
+  /* ==========================================================================
+   * ASISTENTE DE 3 PASOS: SUBIR CONTENIDO
+   * ========================================================================== */
+
+  function renderWizard() {
+    const main = document.getElementById('teacherMain');
+    const step = state.wizardStep;
+
+    main.innerHTML = `
+      <div class="wizard-steps">
+        <div class="wizard-step ${step === 1 ? 'active' : (step > 1 ? 'done' : '')}">
+          <span class="wizard-step-num">1</span>
+          <div><strong>Subir guía</strong><div style="font-size:0.78rem;">PDF, DOCX, Drive o texto</div></div>
+        </div>
+        <div class="wizard-step ${step === 2 ? 'active' : (step > 2 ? 'done' : '')}">
+          <span class="wizard-step-num">2</span>
+          <div><strong>Configurar evaluación</strong><div style="font-size:0.78rem;">Curso, tipos de ítem y puntaje</div></div>
+        </div>
+        <div class="wizard-step ${step === 3 ? 'active' : ''}">
+          <span class="wizard-step-num">3</span>
+          <div><strong>Revisar y publicar</strong><div style="font-size:0.78rem;">Edición local y publicación</div></div>
+        </div>
+      </div>
+
+      <div id="wizardStepBody"></div>
+    `;
+
+    if (step === 1) renderWizardStep1();
+    else if (step === 2) renderWizardStep2();
+    else renderWizardStep3();
+  }
+
+  function renderWizardStep1() {
+    const body = document.getElementById('wizardStepBody');
+    const esc = window.API.escapeHtml;
+
+    body.innerHTML = `
+      <div class="card">
+        <h2 style="margin-top:0;color:var(--brand-primary);">Paso 1: Entregar guía de estudio</h2>
+        <p style="color:var(--text-muted);margin-top:-6px;">El contenido de esta guía será la única fuente utilizada para redactar los ítems y la retroalimentación pedagógica.</p>
+
+        <div class="source-tabs">
+          <button type="button" class="source-tab ${state.sourceType === 'upload' ? 'active' : ''}" data-src="upload">Subir archivo (PDF / DOCX / TXT)</button>
+          <button type="button" class="source-tab ${state.sourceType === 'drive' ? 'active' : ''}" data-src="drive">Archivo de Google Drive</button>
+          <button type="button" class="source-tab ${state.sourceType === 'text' ? 'active' : ''}" data-src="text">Pegar texto de la guía</button>
+        </div>
+
+        <div id="sourceInputPanel">
+          ${state.sourceType === 'upload' ? `
+            <div class="form-group">
+              <label class="form-label" for="guideFileInput">Seleccione el archivo de su computador</label>
+              <input id="guideFileInput" type="file" accept=".pdf,.docx,.doc,.txt" class="form-control" />
+              <span class="form-hint">Los archivos PDF y Word se convierten temporalmente en Drive para extraer texto limpio y luego el temporal se elimina automáticamente.</span>
+            </div>
+            <button id="btnExtractUpload" type="button" class="btn btn-primary">Extraer texto del archivo</button>
+          ` : state.sourceType === 'drive' ? `
+            <div class="form-group">
+              <label class="form-label" for="guideDriveInput">Enlace o ID del archivo en Google Drive</label>
+              <input id="guideDriveInput" type="text" class="form-control" placeholder="https://drive.google.com/file/d/... o ID del archivo" />
+              <span class="form-hint">Compatible con Google Docs, PDF, Word (.docx) o TXT compartidos con la cuenta administradora.</span>
+            </div>
+            <button id="btnExtractDrive" type="button" class="btn btn-primary">Extraer texto desde Drive</button>
+          ` : `
+            <div class="form-group">
+              <label class="form-label" for="guidePasteText">Contenido textual de la guía</label>
+              <textarea id="guidePasteText" class="form-textarea" style="min-height:200px;" placeholder="Pegue aquí el texto completo de la guía o apuntes de clase...">${esc(state.extractedText)}</textarea>
+              <span class="form-hint">Mínimo 40 caracteres. Se recomienda incluir definiciones, ejemplos y conceptos clave.</span>
+            </div>
+            <button id="btnUsePastedText" type="button" class="btn btn-primary">Validar texto y continuar</button>
+          `}
+        </div>
+
+        ${state.extractedText ? `
+          <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <strong>Texto listo para generar la evaluación</strong>
+              ${state.extractStats ? `<span class="badge badge-success">${state.extractStats.wordCount} palabras · ${state.extractStats.charCount} caracteres</span>` : ''}
+            </div>
+            <textarea id="extractedPreview" class="form-textarea" style="min-height:140px;">${esc(state.extractedText)}</textarea>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+              <button id="btnGoStep2" type="button" class="btn btn-accent btn-lg">Continuar al Paso 2 →</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    body.querySelectorAll('.source-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.sourceType = btn.getAttribute('data-src');
+        renderWizardStep1();
+      });
+    });
+
+    const btnUpload = document.getElementById('btnExtractUpload');
+    if (btnUpload) {
+      btnUpload.addEventListener('click', function () {
+        const fileInput = document.getElementById('guideFileInput');
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (!file) {
+          window.API.toast('Seleccione un archivo PDF, DOCX o TXT.', 'warning');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = async function () {
+          try {
+            const res = await window.API.post('extract_guide_text', {
+              sourceType: 'upload',
+              correoDocente: state.session.correo,
+              fileName: file.name,
+              mimeType: file.type,
+              fileBase64: reader.result
+            }, { loadingText: 'Extrayendo texto limpio del documento...' });
+            state.extractedText = res.text;
+            state.extractStats = res;
+            window.API.toast('Texto extraído correctamente.', 'success');
+            renderWizardStep1();
+          } catch (err) {
+            window.API.toast(err.message, 'error');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const btnDrive = document.getElementById('btnExtractDrive');
+    if (btnDrive) {
+      btnDrive.addEventListener('click', async function () {
+        const val = (document.getElementById('guideDriveInput').value || '').trim();
+        if (!val) {
+          window.API.toast('Ingrese un enlace o ID de Google Drive.', 'warning');
+          return;
+        }
+        try {
+          const res = await window.API.post('extract_guide_text', {
+            sourceType: 'drive',
+            correoDocente: state.session.correo,
+            driveUrl: val
+          }, { loadingText: 'Leyendo documento desde Google Drive...' });
+          state.extractedText = res.text;
+          state.extractStats = res;
+          window.API.toast('Texto extraído desde Google Drive.', 'success');
+          renderWizardStep1();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    }
+
+    const btnPaste = document.getElementById('btnUsePastedText');
+    if (btnPaste) {
+      btnPaste.addEventListener('click', function () {
+        const text = (document.getElementById('guidePasteText').value || '').trim();
+        if (text.length < 40) {
+          window.API.toast('El texto debe tener al menos 40 caracteres.', 'warning');
+          return;
+        }
+        state.extractedText = text;
+        state.extractStats = {
+          charCount: text.length,
+          wordCount: text.split(/\s+/).filter(Boolean).length
+        };
+        state.wizardStep = 2;
+        renderWizard();
+      });
+    }
+
+    const btnGo2 = document.getElementById('btnGoStep2');
+    if (btnGo2) {
+      btnGo2.addEventListener('click', function () {
+        const preview = document.getElementById('extractedPreview');
+        if (preview) state.extractedText = preview.value.trim();
+        if (state.extractedText.length < 40) {
+          window.API.toast('El texto debe tener al menos 40 caracteres.', 'warning');
+          return;
+        }
+        state.wizardStep = 2;
+        renderWizard();
+      });
+    }
+  }
+
+  function renderWizardStep2() {
+    const body = document.getElementById('wizardStepBody');
+    const esc = window.API.escapeHtml;
+    const cursos = state.perfil.cursos || [];
+    const asignaturas = state.perfil.asignaturas || [];
+    const defaultAsig = state.perfil.asignatura_principal || asignaturas[0] || '';
+
+    body.innerHTML = `
+      <div class="card">
+        <h2 style="margin-top:0;color:var(--brand-primary);">Paso 2: Configurar evaluación formativa</h2>
+        <p style="color:var(--text-muted);margin-top:-6px;">Todos los ítems y sus retroalimentaciones se generarán en una sola llamada estructurada a Gemini.</p>
+
+        <form id="evalConfigForm">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="cfgCurso">Curso</label>
+              <select id="cfgCurso" class="form-select" required>
+                ${cursos.map(function (c) { return `<option value="${esc(c)}">${esc(c)}</option>`; }).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="cfgAsignatura">Asignatura</label>
+              <select id="cfgAsignatura" class="form-select" required>
+                ${asignaturas.map(function (a) {
+                  return `<option value="${esc(a)}" ${a === defaultAsig ? 'selected' : ''}>${esc(a)}</option>`;
+                }).join('')}
+              </select>
+              <span class="form-hint">Preseleccionada según su asignatura principal.</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgTitulo">Título de la evaluación formativa</label>
+            <input id="cfgTitulo" type="text" class="form-control" placeholder="Ej: Guía N°3 — La Célula y sus Organelos" required />
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="cfgCantidad">Cantidad de ítems</label>
+              <input id="cfgCantidad" type="number" min="1" max="25" value="8" class="form-control" required />
+              <span class="form-hint">Recomendado: entre 6 y 12 ítems.</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="cfgPuntosAcierto">Puntaje por acierto (+)</label>
+              <input id="cfgPuntosAcierto" type="number" min="1" max="1000" value="10" class="form-control" required />
+              <span class="form-hint">Puntos que suma cada respuesta correcta.</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="cfgPenalizacion">Descuento por error (-)</label>
+              <input id="cfgPenalizacion" type="number" min="0" max="500" value="2" class="form-control" required />
+              <span class="form-hint">El puntaje mínimo siempre tiene piso en 0.</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Tipos de ítems a incluir</label>
+            <div class="checkbox-grid">
+              ${Object.keys(window.APP_CONFIG.ITEM_TYPE_LABELS).map(function (key) {
+                const checked = (key === 'multiacierto' || key === 'verdadero_falso' || key === 'completar');
+                return `
+                  <label class="checkbox-pill">
+                    <input type="checkbox" name="tiposItem" value="${esc(key)}" ${checked ? 'checked' : ''} />
+                    <span>${esc(window.APP_CONFIG.ITEM_TYPE_LABELS[key])}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap;">
+            <button id="btnBackStep1" type="button" class="btn btn-outline">← Volver al Paso 1</button>
+            <button type="submit" class="btn btn-accent btn-lg">Generar borrador de ítems</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.getElementById('btnBackStep1').addEventListener('click', function () {
+      state.wizardStep = 1;
+      renderWizard();
+    });
+
+    document.getElementById('evalConfigForm').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      const tiposItem = Array.from(document.querySelectorAll('input[name="tiposItem"]:checked')).map(function (el) { return el.value; });
+      if (tiposItem.length === 0) {
+        window.API.toast('Seleccione al menos un tipo de ítem.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await window.API.post('generate_evaluation_ai', {
+          correoDocente: state.session.correo,
+          curso: document.getElementById('cfgCurso').value,
+          asignatura: document.getElementById('cfgAsignatura').value,
+          titulo: document.getElementById('cfgTitulo').value.trim(),
+          cantidadPreguntas: parseInt(document.getElementById('cfgCantidad').value, 10) || 8,
+          puntosAcierto: parseInt(document.getElementById('cfgPuntosAcierto').value, 10) || 10,
+          penalizacionError: parseInt(document.getElementById('cfgPenalizacion').value, 10) || 2,
+          tiposItem: tiposItem,
+          textoGuia: state.extractedText
+        }, { loadingText: 'Generando ítems y retroalimentaciones desde su guía...' });
+
+        state.draft = res;
+        state.editingQId = null;
+        state.wizardStep = 3;
+        window.API.toast('Borrador generado y validado. Revise las tarjetas antes de publicar.', 'success');
+        renderWizard();
+      } catch (err) {
+        window.API.toast(err.message, 'error');
+      }
+    });
+  }
+
+  function renderWizardStep3() {
+    const body = document.getElementById('wizardStepBody');
+    const d = state.draft;
+    const esc = window.API.escapeHtml;
+
+    if (!d || !d.mazo) {
+      state.wizardStep = 1;
+      renderWizard();
+      return;
+    }
+
+    const preguntas = d.mazo.preguntas || [];
+    const val = d.validacion || { erroresCriticos: [], advertencias: [] };
+    const pendingFeedbackReviews = countPendingFeedbackReviews_(preguntas);
+
+    body.innerHTML = `
+      <div class="card" style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+          <div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+              <span class="badge ${d.estado === 'PUBLICADA' ? 'badge-success' : 'badge-warning'}">${esc(d.estado)}</span>
+              <span class="badge badge-neutral">Versión ${d.version}</span>
+              <span class="badge badge-info">${esc(d.curso)} · ${esc(d.asignatura)}</span>
+            </div>
+            <h2 style="margin:0;color:var(--brand-primary);">${esc(d.titulo)}</h2>
+            <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted);">
+              ${preguntas.length} ítems · +${d.puntos_acierto} pts acierto / -${d.penalizacion_error} pts error ·
+              Editar textos o claves no consume cuota de IA.
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btnSaveDraftLocal" type="button" class="btn btn-outline">Guardar borrador</button>
+            <button id="btnPublishEval" type="button" class="btn btn-success btn-lg">Publicar al curso</button>
+          </div>
+        </div>
+
+        ${val.erroresCriticos && val.erroresCriticos.length ? `
+          <div class="alert alert-danger" style="margin-top:14px;margin-bottom:0;">
+            <strong>Corrija antes de publicar:</strong>
+            <ul style="margin:6px 0 0;padding-left:18px;">
+              ${val.erroresCriticos.map(function (e) { return `<li>${esc(e)}</li>`; }).join('')}
+            </ul>
+          </div>
+        ` : ''}
+
+        ${val.advertencias && val.advertencias.length ? `
+          <div class="alert alert-warning" style="margin-top:12px;margin-bottom:0;">
+            <strong>Observaciones de revisión automática:</strong>
+            <ul style="margin:6px 0 0;padding-left:18px;">
+              ${val.advertencias.map(function (w) { return `<li>${esc(w)}</li>`; }).join('')}
+            </ul>
+          </div>
+        ` : ''}
+
+        ${pendingFeedbackReviews > 0 ? `
+          <div class="alert alert-warning" style="margin-top:12px;margin-bottom:0;">
+            <strong>Atención:</strong> Hay ${pendingFeedbackReviews} alternativa(s) con el aviso <em>"Revisar feedback"</em> porque cambió su estado de correcta/incorrecta. Confirme que la explicación coincide antes de publicar.
+          </div>
+        ` : ''}
+      </div>
+
+      <div id="reviewCardsContainer">
+        ${preguntas.map(function (q, idx) {
+          return state.editingQId === q.q_id ? renderEditableItemCard_(q, idx) : renderReadonlyItemCard_(q, idx);
+        }).join('')}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap;">
+        <button id="btnNewWizard" type="button" class="btn btn-outline">Crear nueva evaluación</button>
+        <div style="display:flex;gap:10px;">
+          <button id="btnSaveDraftBottom" type="button" class="btn btn-outline">Guardar borrador</button>
+          <button id="btnPublishBottom" type="button" class="btn btn-success btn-lg">Publicar al curso</button>
+        </div>
+      </div>
+    `;
+
+    bindWizardStep3Events();
+  }
+
+  function renderReadonlyItemCard_(q, idx) {
+    const esc = window.API.escapeHtml;
+    const typeLabel = window.APP_CONFIG.ITEM_TYPE_LABELS[q.tipo] || q.tipo;
+
+    return `
+      <article class="review-item-card">
+        <div class="review-item-header">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong>Ítem ${idx + 1}</strong>
+            <span class="badge badge-info">${esc(typeLabel)}</span>
+            <span class="badge badge-neutral">ID: ${esc(q.q_id)}</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm btn-edit-q" data-qid="${esc(q.q_id)}">Editar</button>
+            <button type="button" class="btn btn-outline btn-sm btn-regen-q" data-qid="${esc(q.q_id)}">Regenerar solo esta pregunta</button>
+            <button type="button" class="btn btn-danger btn-sm btn-del-q" data-qid="${esc(q.q_id)}">Eliminar</button>
+          </div>
+        </div>
+
+        <p style="font-weight:700;font-size:1rem;margin:0 0 10px;">${esc(q.enunciado)}</p>
+        ${q.referencia_guia ? `<p style="font-size:0.84rem;color:var(--text-muted);margin:0 0 12px;"><strong>Referencia guía:</strong> ${esc(q.referencia_guia)}</p>` : ''}
+
+        ${q.tipo === 'relacionar' ? `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>ID</th><th>Concepto</th><th>Definición correspondiente</th><th>Retroalimentación</th></tr></thead>
+              <tbody>
+                ${(q.pares || []).map(function (p) {
+                  return `<tr>
+                    <td><code>${esc(p.opt_id)}</code></td>
+                    <td><strong>${esc(p.concepto)}</strong></td>
+                    <td>${esc(p.definicion)}</td>
+                    <td style="font-size:0.82rem;">Acierto: ${esc(p.feedback_acierto)}<br/>Error: ${esc(p.feedback_error)}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div>
+            ${(q.opciones || []).map(function (o) {
+              return `
+                <div class="review-option-row ${o.es_correcta ? 'is-correct' : ''} ${o.revisar_feedback ? 'needs-review' : ''}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <span class="badge ${o.es_correcta ? 'badge-success' : 'badge-neutral'}">${o.es_correcta ? 'Correcta' : 'Distractor'}</span>
+                      <code style="font-size:0.78rem;margin:0 6px;">${esc(o.opt_id)}</code>
+                      <strong>${esc(o.texto)}</strong>
+                      ${q.tipo === 'completar' && o.es_correcta ? `<span class="badge badge-info">Espacio ${o.orden_hueco || 1}</span>` : ''}
+                    </div>
+                    ${o.revisar_feedback ? `<span class="badge badge-warning">Revisar feedback</span>` : ''}
+                  </div>
+                  <div style="font-size:0.82rem;color:var(--text-muted);margin-top:6px;">
+                    <div><strong>Feedback acierto:</strong> ${esc(o.feedback_acierto)}</div>
+                    <div><strong>Feedback error:</strong> ${esc(o.feedback_error)}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </article>
+    `;
+  }
+
+  function renderEditableItemCard_(q, idx) {
+    const esc = window.API.escapeHtml;
+    const typeLabel = window.APP_CONFIG.ITEM_TYPE_LABELS[q.tipo] || q.tipo;
+
+    return `
+      <article class="review-item-card" style="border:2px solid var(--brand-accent);">
+        <div class="review-item-header">
+          <div>
+            <strong>Editando Ítem ${idx + 1} (${esc(typeLabel)})</strong>
+            <span class="form-hint" style="display:inline;margin-left:8px;">Los cambios son locales (0 tokens IA) y preservan las claves opt_id.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm btn-done-edit" data-qid="${esc(q.q_id)}">Finalizar edición</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Enunciado del ítem</label>
+          <textarea class="form-textarea edit-q-enunciado" data-qid="${esc(q.q_id)}" style="min-height:70px;">${esc(q.enunciado)}</textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Referencia a la guía del docente</label>
+            <input type="text" class="form-control edit-q-ref" data-qid="${esc(q.q_id)}" value="${esc(q.referencia_guia || '')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Refuerzo positivo al acertar</label>
+            <input type="text" class="form-control edit-q-fbgen" data-qid="${esc(q.q_id)}" value="${esc(q.feedback_acierto_general || '')}" />
+          </div>
+        </div>
+
+        ${q.tipo === 'relacionar' ? `
+          <div>
+            <label class="form-label">Parejas de conceptos (opt_id inmutable)</label>
+            ${(q.pares || []).map(function (p, pIdx) {
+              return `
+                <div class="review-option-row">
+                  <div style="margin-bottom:6px;"><code>${esc(p.opt_id)}</code></div>
+                  <div class="form-grid-2">
+                    <input type="text" class="form-control edit-pair-concept" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.concepto)}" placeholder="Concepto" />
+                    <input type="text" class="form-control edit-pair-def" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.definicion)}" placeholder="Definición" />
+                  </div>
+                  <div class="form-grid-2" style="margin-top:8px;">
+                    <input type="text" class="form-control edit-pair-fbok" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.feedback_acierto)}" placeholder="Feedback acierto" />
+                    <input type="text" class="form-control edit-pair-fberr" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.feedback_error)}" placeholder="Feedback error" />
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div>
+            <label class="form-label">Alternativas (opt_id inmutable)</label>
+            ${(q.opciones || []).map(function (o, oIdx) {
+              return `
+                <div class="review-option-row ${o.es_correcta ? 'is-correct' : ''} ${o.revisar_feedback ? 'needs-review' : ''}">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+                      <input type="checkbox" class="edit-opt-correct" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}" ${o.es_correcta ? 'checked' : ''} />
+                      <span>Es correcta</span>
+                      <code style="font-size:0.78rem;">${esc(o.opt_id)}</code>
+                    </label>
+                    ${o.revisar_feedback ? `
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="badge badge-warning">Revisar feedback</span>
+                        <button type="button" class="btn btn-outline btn-sm btn-confirm-fb" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}">Confirmar feedback</button>
+                      </div>
+                    ` : ''}
+                  </div>
+
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <input type="text" class="form-control edit-opt-text" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}" value="${esc(o.texto)}" placeholder="Texto de la alternativa" />
+                  </div>
+                  <div class="form-grid-2">
+                    <input type="text" class="form-control edit-opt-fbok" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}" value="${esc(o.feedback_acierto)}" placeholder="Explicación en caso de acierto" />
+                    <input type="text" class="form-control edit-opt-fberr" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}" value="${esc(o.feedback_error)}" placeholder="Explicación en caso de error" />
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </article>
+    `;
+  }
+
+  function bindWizardStep3Events() {
+    const saveFn = function () { saveDraftToServer('BORRADOR'); };
+    const pubFn = function () { saveDraftToServer('PUBLICADA'); };
+
+    document.getElementById('btnSaveDraftLocal').addEventListener('click', saveFn);
+    document.getElementById('btnSaveDraftBottom').addEventListener('click', saveFn);
+    document.getElementById('btnPublishEval').addEventListener('click', pubFn);
+    document.getElementById('btnPublishBottom').addEventListener('click', pubFn);
+
+    document.getElementById('btnNewWizard').addEventListener('click', function () {
+      state.draft = null;
+      state.extractedText = '';
+      state.extractStats = null;
+      state.wizardStep = 1;
+      renderWizard();
+    });
+
+    document.querySelectorAll('.btn-edit-q').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.editingQId = btn.getAttribute('data-qid');
+        renderWizardStep3();
+      });
+    });
+
+    document.querySelectorAll('.btn-done-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.editingQId = null;
+        renderWizardStep3();
+      });
+    });
+
+    document.querySelectorAll('.btn-del-q').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const qId = btn.getAttribute('data-qid');
+        if (!confirm('¿Desea eliminar este ítem del borrador?')) return;
+        state.draft.mazo.preguntas = state.draft.mazo.preguntas.filter(function (q) { return q.q_id !== qId; });
+        renderWizardStep3();
+      });
+    });
+
+    document.querySelectorAll('.btn-regen-q').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        regenerateSingleQuestion(btn.getAttribute('data-qid'));
+      });
+    });
+
+    // Enlazar edición inline (0 llamadas a Gemini)
+    const findQ = function (qId) {
+      return (state.draft.mazo.preguntas || []).find(function (q) { return q.q_id === qId; });
+    };
+
+    document.querySelectorAll('.edit-q-enunciado').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        if (q) q.enunciado = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-q-ref').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        if (q) q.referencia_guia = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-q-fbgen').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        if (q) q.feedback_acierto_general = el.value;
+      });
+    });
+
+    // Regla crítica Sección 4: invertir es_correcta marca "Revisar feedback"
+    document.querySelectorAll('.edit-opt-correct').forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        const q = findQ(chk.getAttribute('data-qid'));
+        const idx = parseInt(chk.getAttribute('data-oidx'), 10);
+        if (q && q.opciones[idx]) {
+          q.opciones[idx].es_correcta = chk.checked;
+          q.opciones[idx].revisar_feedback = true;
+          renderWizardStep3();
+        }
+      });
+    });
+
+    document.querySelectorAll('.btn-confirm-fb').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const q = findQ(btn.getAttribute('data-qid'));
+        const idx = parseInt(btn.getAttribute('data-oidx'), 10);
+        if (q && q.opciones[idx]) {
+          q.opciones[idx].revisar_feedback = false;
+          renderWizardStep3();
+        }
+      });
+    });
+
+    document.querySelectorAll('.edit-opt-text').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-oidx'), 10);
+        if (q && q.opciones[idx]) q.opciones[idx].texto = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-opt-fbok').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-oidx'), 10);
+        if (q && q.opciones[idx]) q.opciones[idx].feedback_acierto = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-opt-fberr').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-oidx'), 10);
+        if (q && q.opciones[idx]) q.opciones[idx].feedback_error = el.value;
+      });
+    });
+
+    document.querySelectorAll('.edit-pair-concept').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-pidx'), 10);
+        if (q && q.pares[idx]) q.pares[idx].concepto = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-pair-def').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-pidx'), 10);
+        if (q && q.pares[idx]) q.pares[idx].definicion = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-pair-fbok').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-pidx'), 10);
+        if (q && q.pares[idx]) q.pares[idx].feedback_acierto = el.value;
+      });
+    });
+    document.querySelectorAll('.edit-pair-fberr').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-pidx'), 10);
+        if (q && q.pares[idx]) q.pares[idx].feedback_error = el.value;
+      });
+    });
+  }
+
+  async function regenerateSingleQuestion(qId) {
+    if (!state.extractedText || state.extractedText.length < 40) {
+      window.API.toast('Para regenerar con IA se requiere tener la guía cargada en el Paso 1. Puede editar el ítem manualmente sin IA.', 'warning');
+      return;
+    }
+    const preguntas = state.draft.mazo.preguntas || [];
+    const idx = preguntas.findIndex(function (q) { return q.q_id === qId; });
+    if (idx === -1) return;
+    const current = preguntas[idx];
+
+    const enunciadosExistentes = preguntas.map(function (q) { return q.enunciado; });
+    const opcionesExistentes = [];
+    preguntas.forEach(function (q) {
+      (q.opciones || []).forEach(function (o) { opcionesExistentes.push(o.texto); });
+    });
+
+    try {
+      const res = await window.API.post('regenerate_single_question_ai', {
+        correoDocente: state.session.correo,
+        curso: state.draft.curso,
+        asignatura: state.draft.asignatura,
+        tipo: current.tipo,
+        q_id: qId,
+        textoGuia: state.extractedText,
+        enunciadosExistentes: enunciadosExistentes,
+        opcionesExistentes: opcionesExistentes
+      }, { loadingText: 'Regenerando únicamente este ítem...' });
+
+      preguntas[idx] = res.pregunta;
+      window.API.toast('Ítem regenerado correctamente.', 'success');
+      renderWizardStep3();
+    } catch (err) {
+      window.API.toast(err.message, 'error');
+    }
+  }
+
+  async function saveDraftToServer(targetStatus) {
+    const d = state.draft;
+    if (targetStatus === 'PUBLICADA') {
+      const pending = countPendingFeedbackReviews_(d.mazo.preguntas || []);
+      if (pending > 0) {
+        window.API.toast('Confirme primero las ' + pending + ' alternativa(s) marcadas con "Revisar feedback".', 'warning');
+        return;
+      }
+    }
+
+    try {
+      const action = targetStatus === 'PUBLICADA' ? 'publish_evaluation' : 'save_evaluation';
+      const res = await window.API.post(action, {
+        correoDocente: state.session.correo,
+        eval_id: d.eval_id,
+        curso: d.curso,
+        asignatura: d.asignatura,
+        titulo: d.titulo,
+        estado: targetStatus,
+        puntos_acierto: d.puntos_acierto,
+        penalizacion_error: d.penalizacion_error,
+        mazo: d.mazo
+      }, { loadingText: targetStatus === 'PUBLICADA' ? 'Publicando evaluación al curso...' : 'Guardando borrador...' });
+
+      state.draft = res;
+      state.editingQId = null;
+      window.API.toast(
+        targetStatus === 'PUBLICADA'
+          ? 'Evaluación publicada correctamente (versión ' + res.version + '). Ya está disponible para sus estudiantes.'
+          : 'Borrador guardado (versión ' + res.version + ').',
+        'success'
+      );
+      renderWizardStep3();
+    } catch (err) {
+      window.API.toast(err.message, 'error');
+    }
+  }
+
+  function countPendingFeedbackReviews_(preguntas) {
+    let count = 0;
+    preguntas.forEach(function (q) {
+      (q.opciones || []).forEach(function (o) {
+        if (o.revisar_feedback) count += 1;
+      });
+    });
+    return count;
+  }
+
+  /* ==========================================================================
+   * MIS EVALUACIONES
+   * ========================================================================== */
+
+  async function loadAndRenderEvaluationsList() {
+    const main = document.getElementById('teacherMain');
+    try {
+      const res = await window.API.post('list_teacher_evaluations', {
+        correoDocente: state.session.correo
+      }, { loadingText: 'Cargando sus evaluaciones...' });
+      state.evaluations = res.evaluaciones || [];
+    } catch (err) {
+      window.API.toast(err.message, 'error');
+      state.evaluations = [];
+    }
+
+    const esc = window.API.escapeHtml;
+    main.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+          <h2 style="margin:0;color:var(--brand-primary);">Mis evaluaciones formativas</h2>
+          <button id="btnCreateFromList" type="button" class="btn btn-primary">Nueva evaluación</button>
+        </div>
+
+        ${state.evaluations.length === 0 ? `
+          <p style="color:var(--text-muted);">Aún no ha creado evaluaciones. Utilice la pestaña <strong>Subir Contenido</strong> para crear la primera.</p>
+        ` : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Título</th>
+                  <th>Curso / Asignatura</th>
+                  <th>Ítems</th>
+                  <th>Estado</th>
+                  <th>Versión</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.evaluations.map(function (ev) {
+                  return `
+                    <tr>
+                      <td><strong>${esc(ev.titulo)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(ev.eval_id)}</div></td>
+                      <td>${esc(ev.curso)}<div style="font-size:0.8rem;color:var(--text-muted);">${esc(ev.asignatura)}</div></td>
+                      <td>${ev.total_preguntas}</td>
+                      <td><span class="badge ${ev.estado === 'PUBLICADA' ? 'badge-success' : 'badge-warning'}">${esc(ev.estado)}</span></td>
+                      <td>v${ev.version}</td>
+                      <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm btn-open-edit" data-id="${esc(ev.eval_id)}">Revisar / Editar</button>
+                        <button type="button" class="btn btn-outline btn-sm btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">Monitoreo</button>
+                        <button type="button" class="btn btn-danger btn-sm btn-arch-eval" data-id="${esc(ev.eval_id)}">Archivar</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+
+    document.getElementById('btnCreateFromList').addEventListener('click', function () {
+      state.activeTab = 'wizard';
+      state.wizardStep = 1;
+      renderShell();
+      renderActiveTab();
+    });
+
+    main.querySelectorAll('.btn-open-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const id = btn.getAttribute('data-id');
+        const found = state.evaluations.find(function (e) { return e.eval_id === id; });
+        if (!found) return;
+        state.draft = Object.assign({ validacion: { erroresCriticos: [], advertencias: [] } }, found);
+        state.activeTab = 'wizard';
+        state.wizardStep = 3;
+        renderShell();
+        renderActiveTab();
+      });
+    });
+
+    main.querySelectorAll('.btn-open-mon').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.monitoringFilters = {
+          curso: btn.getAttribute('data-curso'),
+          asignatura: btn.getAttribute('data-asig'),
+          eval_id: btn.getAttribute('data-id')
+        };
+        state.activeTab = 'monitoring';
+        renderShell();
+        renderActiveTab();
+      });
+    });
+
+    main.querySelectorAll('.btn-arch-eval').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const id = btn.getAttribute('data-id');
+        if (!confirm('¿Archivar esta evaluación? Dejará de estar visible para los estudiantes.')) return;
+        try {
+          await window.API.post('delete_evaluation', {
+            correoDocente: state.session.correo,
+            eval_id: id
+          }, { loadingText: 'Archivando evaluación...' });
+          window.API.toast('Evaluación archivada.', 'success');
+          loadAndRenderEvaluationsList();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
+  }
+
+  /* ==========================================================================
+   * PANEL DE MONITOREO DOCENTE + INFORME INDIVIDUAL IMPRIMIBLE
+   * ========================================================================== */
+
+  function renderMonitoringShell() {
+    const main = document.getElementById('teacherMain');
+    const esc = window.API.escapeHtml;
+    const cursos = state.perfil.cursos || [];
+    const asignaturas = state.perfil.asignaturas || [];
+
+    main.innerHTML = `
+      <div class="card" style="margin-bottom:18px;">
+        <h2 style="margin-top:0;color:var(--brand-primary);">Panel de Monitoreo por Curso y Asignatura</h2>
+        <div class="form-grid-3" style="align-items:end;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="monCurso">Curso</label>
+            <select id="monCurso" class="form-select">
+              ${cursos.map(function (c) {
+                return `<option value="${esc(c)}" ${c === state.monitoringFilters.curso ? 'selected' : ''}>${esc(c)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="monAsignatura">Asignatura</label>
+            <select id="monAsignatura" class="form-select">
+              ${asignaturas.map(function (a) {
+                return `<option value="${esc(a)}" ${a === state.monitoringFilters.asignatura ? 'selected' : ''}>${esc(a)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <div>
+            <button id="btnLoadMonitoring" type="button" class="btn btn-primary btn-block">Consultar resultados</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="monitoringResultsArea"></div>
+    `;
+
+    document.getElementById('btnLoadMonitoring').addEventListener('click', function () {
+      state.monitoringFilters.curso = document.getElementById('monCurso').value;
+      state.monitoringFilters.asignatura = document.getElementById('monAsignatura').value;
+      state.monitoringFilters.eval_id = '';
+      fetchMonitoringData();
+    });
+
+    fetchMonitoringData();
+  }
+
+  async function fetchMonitoringData() {
+    const area = document.getElementById('monitoringResultsArea');
+    if (!area) return;
+    try {
+      const data = await window.API.post('get_teacher_monitoring', {
+        correoDocente: state.session.correo,
+        curso: state.monitoringFilters.curso,
+        asignatura: state.monitoringFilters.asignatura,
+        eval_id: state.monitoringFilters.eval_id || ''
+      }, { loadingText: 'Consolidando indicadores del curso...' });
+
+      state.monitoringData = data;
+      renderMonitoringResults(data);
+    } catch (err) {
+      window.API.toast(err.message, 'error');
+      area.innerHTML = `<div class="alert alert-danger">${window.API.escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderMonitoringResults(data) {
+    const area = document.getElementById('monitoringResultsArea');
+    const esc = window.API.escapeHtml;
+    const r = data.resumen_global;
+    const totalAttempts = Math.max(1, r.total_intentos);
+    const pctComp = Math.round((r.evaluaciones_completadas / totalAttempts) * 100);
+    const pctInc = Math.round((r.evaluaciones_incompletas / totalAttempts) * 100);
+
+    area.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Estudiantes participantes</div>
+          <div class="kpi-value">${r.estudiantes_participantes}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Intentos registrados</div>
+          <div class="kpi-value">${r.total_intentos}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Promedio de intentos</div>
+          <div class="kpi-value">${r.promedio_intentos_por_estudiante}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Puntaje promedio / máximo</div>
+          <div class="kpi-value">${r.puntaje_promedio} <span style="font-size:1rem;color:var(--text-muted);">/ ${r.puntaje_maximo}</span></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <h3 style="margin-top:0;color:var(--brand-primary);">Distribución global de evaluaciones</h3>
+        <div class="bar-chart-row">
+          <div class="bar-chart-meta"><span>Evaluaciones COMPLETADAS</span><strong>${r.evaluaciones_completadas} (${pctComp}%)</strong></div>
+          <div class="bar-chart-track"><div class="bar-chart-fill success" style="width:${pctComp}%"></div></div>
+        </div>
+        <div class="bar-chart-row">
+          <div class="bar-chart-meta"><span>Evaluaciones INCOMPLETAS</span><strong>${r.evaluaciones_incompletas} (${pctInc}%)</strong></div>
+          <div class="bar-chart-track"><div class="bar-chart-fill warning" style="width:${pctInc}%"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--brand-primary);">Detalle individual por estudiante</h3>
+        ${data.estudiantes.length === 0 ? `
+          <p style="color:var(--text-muted);">Aún no se registran intentos de estudiantes para este curso y asignatura.</p>
+        ` : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Estudiante</th>
+                  <th>Accesos</th>
+                  <th>Intentos</th>
+                  <th>Completadas / Incompletas</th>
+                  <th>Mejor puntaje</th>
+                  <th>Promedio</th>
+                  <th>Informe</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.estudiantes.map(function (st, idx) {
+                  return `
+                    <tr>
+                      <td><strong>${esc(st.nombre)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(st.correo)}</div></td>
+                      <td>${st.accesos}</td>
+                      <td>${st.intentos}</td>
+                      <td><span class="badge badge-success">${st.completadas}</span> / <span class="badge badge-warning">${st.incompletas}</span></td>
+                      <td><strong>${st.puntaje_maximo} pts</strong></td>
+                      <td>${st.puntaje_promedio} pts</td>
+                      <td><button type="button" class="btn btn-outline btn-sm btn-print-student" data-idx="${idx}">Imprimir informe individual</button></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+
+    area.querySelectorAll('.btn-print-student').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const st = data.estudiantes[parseInt(btn.getAttribute('data-idx'), 10)];
+        if (st) printIndividualStudentReport(st, data);
+      });
+    });
+  }
+
+  function printIndividualStudentReport(st, data) {
+    const esc = window.API.escapeHtml;
+    const html = `
+      <div class="print-letterhead">
+        <div>
+          <h1>${esc(window.APP_CONFIG.INSTITUTION_NAME)}</h1>
+          <p>Informe Individual de Evaluación Formativa (Uso Pedagógico / Entrevista Apoderados / UTP)</p>
+        </div>
+        <div style="text-align:right;font-size:9pt;">
+          <strong>Fecha de emisión:</strong><br/>${esc(window.API.formatDate(new Date().toISOString()))}
+        </div>
+      </div>
+
+      <div class="print-meta-box">
+        <div><strong>Estudiante:</strong> ${esc(st.nombre)}</div>
+        <div><strong>Correo:</strong> ${esc(st.correo)}</div>
+        <div><strong>Curso:</strong> ${esc(data.curso)}</div>
+        <div><strong>Asignatura:</strong> ${esc(data.asignatura)}</div>
+        <div><strong>Docente responsable:</strong> ${esc(state.perfil.nombre)}</div>
+        <div><strong>Total de accesos:</strong> ${st.accesos}</div>
+      </div>
+
+      <h2 class="print-section-title">1. Resumen de desempeño formativo</h2>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>Intentos realizados</th>
+            <th>Completadas</th>
+            <th>Incompletas</th>
+            <th>Mejor puntaje</th>
+            <th>Puntaje promedio</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${st.intentos}</td>
+            <td>${st.completadas}</td>
+            <td>${st.incompletas}</td>
+            <td><strong>${st.puntaje_maximo} pts</strong></td>
+            <td>${st.puntaje_promedio} pts</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="print-section-title">2. Áreas y contenidos sugeridos para reforzar</h2>
+      ${st.areas_reforzar && st.areas_reforzar.length ? `
+        <table class="print-table">
+          <thead><tr><th>Contenido / Referencia de guía con mayor dificultad</th><th>Errores registrados</th></tr></thead>
+          <tbody>
+            ${st.areas_reforzar.map(function (a) {
+              return `<tr><td>${esc(a.tema)}</td><td>${a.fallos}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      ` : '<p>No se registran errores reiterados en los intentos realizados.</p>'}
+
+      <h2 class="print-section-title">3. Historial cronológico de intentos</h2>
+      <table class="print-table">
+        <thead><tr><th>Fecha</th><th>Evaluación</th><th>Estado</th><th>Aciertos</th><th>Errores</th><th>Puntaje</th></tr></thead>
+        <tbody>
+          ${(st.historial_intentos || []).map(function (h) {
+            return `<tr>
+              <td>${esc(window.API.formatDate(h.fecha))}</td>
+              <td>${esc(h.titulo_eval)}</td>
+              <td>${esc(h.estado)}</td>
+              <td>${h.aciertos}</td>
+              <td>${h.errores}</td>
+              <td><strong>${h.puntaje} pts</strong></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+
+      <div class="print-signatures">
+        <div class="print-sign-line">Firma Docente (${esc(state.perfil.nombre)})</div>
+        <div class="print-sign-line">Firma Apoderado / UTP</div>
+      </div>
+    `;
+
+    window.API.printHtml(html);
+  }
+
+  return {
+    mount: mount
+  };
+})();
