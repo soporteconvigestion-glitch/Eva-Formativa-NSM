@@ -1,81 +1,385 @@
 /**
  * STUDENT.JS — Vista Estudiante (móvil vertical / PWA)
- * - Lenguaje motivador estilo videojuego + Skin Inclusiva (neurodivergencia)
- * - 0 llamadas a Gemini (consume únicamente JSON aprobado en EVALUACIONES)
- * - Barajado visual en cada intento, evaluación estricta por opt_id inmutable
- * - Soporta los 5 tipos de ítems + retroalimentación obligatoria + guardado INCOMPLETA/COMPLETADA
+ * - Sistema de premios virtuales: Medalla de Oro (100%), Plata (80-99%), Estrellas, Décimas
+ * - Confeti animado al obtener medalla y Osito de consuelo (🧸) si no logra medalla
+ * - Personalización desbloqueable: 10 Avatares y 5 Skins (incluye Arcade Pop, Neón Cyber, Bosque Mágico y Skin Inclusiva)
+ * - 0 llamadas a Gemini; evaluación estricta por opt_id inmutable
  */
 window.StudentModule = (function () {
-  const SKIN_KEY = 'efg_skin_inclusive';
+  const SKIN_KEY = 'efg_skin_active';
+  const AVATAR_KEY = 'efg_avatar_active';
+  const FRAME_KEY = 'efg_frame_active';
   const HIDE_STRESS_KEY = 'efg_hide_stressors';
+
+  const BASE_AVATARS = [
+    { id: '🦊', name: 'Zorro Curioso' },
+    { id: '🐱', name: 'Gato Estudioso' },
+    { id: '🐶', name: 'Perro Leal' }
+  ];
+
+  const UNLOCKABLE_AVATARS_POOL = [
+    { id: '🐼', name: 'Panda Zen' },
+    { id: '🦉', name: 'Búho Sabio' },
+    { id: '🐸', name: 'Rana Saltarina' },
+    { id: '🦁', name: 'León Valiente' },
+    { id: '🚀', name: 'Astronauta' },
+    { id: '🦄', name: 'Unicornio' },
+    { id: '🤖', name: 'Robot Genio' },
+    { id: '⚡', name: 'Rayo Veloz' },
+    { id: '🐉', name: 'Dragón Mítico' },
+    { id: '🌟', name: 'Súper Estrella' },
+    { id: '👑', name: 'Corona Maestra' }
+  ];
+
+  const BASE_SKINS = [
+    {
+      id: 'galactic',
+      name: 'Noche Galáctica',
+      swatch: 'linear-gradient(135deg, #0F172A, #1E3A5F)'
+    },
+    {
+      id: 'inclusive',
+      name: 'Skin Inclusiva',
+      swatch: 'linear-gradient(135deg, #FAF6EE, #E7E0D3)'
+    }
+  ];
+
+  const UNLOCKABLE_SKINS_POOL = [
+    { id: 'arcade', name: 'Arcade Pop', swatch: 'linear-gradient(135deg, #6D28D9, #2563EB, #FACC15)' },
+    { id: 'sunset', name: 'Atardecer Tropical', swatch: 'linear-gradient(135deg, #7C2D12, #BE185D, #FB923C)' },
+    { id: 'ocean', name: 'Océano Profundo', swatch: 'linear-gradient(135deg, #083344, #0E7490, #22D3EE)' },
+    { id: 'neon', name: 'Neón Cyber', swatch: 'linear-gradient(135deg, #070712, #22D3EE, #E879F9)' },
+    { id: 'forest', name: 'Bosque Mágico', swatch: 'linear-gradient(135deg, #064E3B, #34D399, #FBBF24)' },
+    { id: 'royal', name: 'Reino Dorado', swatch: 'linear-gradient(135deg, #0C0A09, #EAB308, #FEF08A)' }
+  ];
+
+  const BASE_FRAMES = [
+    { id: 'default', name: 'Clásico', swatch: '#FACC15' }
+  ];
+
+  const UNLOCKABLE_FRAMES_POOL = [
+    { id: 'emerald', name: 'Brillo Esmeralda', swatch: '#34D399' },
+    { id: 'fire', name: 'Fuego Activo', swatch: '#FB923C' },
+    { id: 'cyber', name: 'Aro Neón', swatch: 'linear-gradient(135deg,#22D3EE,#E879F9)' },
+    { id: 'rainbow', name: 'Arcoíris Legendario', swatch: 'linear-gradient(135deg,#FACC15,#EC4899,#38BDF8,#4ADE80)' }
+  ];
+
+  // Escalera personalizada por estudiante (aleatoria pero consistente por correo)
+  let AVATAR_CATALOG = [];
+  let SKIN_CATALOG = [];
+  let FRAME_CATALOG = [];
+  let REWARD_LADDER = [];
+
+  function hashString_(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function seededShuffle_(arr, seedStr) {
+    const copy = arr.slice();
+    let seed = hashString_(String(seedStr || 'default'));
+    for (let i = copy.length - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = seed % (i + 1);
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  /**
+   * Construye una ruta de premios aleatoria única para cada estudiante:
+   * - 1er cuestionario completado -> premio inmediato garantizado (Avatar sorpresa #1)
+   * - Avatares y Marcos en hitos frecuentes por puntos acumulados
+   * - Skins (grandes cambios visuales/fondos) reservadas para premios mayores
+   */
+  function buildStudentRewardCatalog_(email) {
+    const seed = String(email || 'estudiante').toLowerCase();
+    const randAvatars = seededShuffle_(UNLOCKABLE_AVATARS_POOL, seed + '_av');
+    const randFrames = seededShuffle_(UNLOCKABLE_FRAMES_POOL, seed + '_fr');
+    const randSkins = seededShuffle_(UNLOCKABLE_SKINS_POOL, seed + '_sk');
+
+    // Hitos: primer premio inmediato al completar 1 cuestionario; luego puntos crecientes
+    const avatarMilestones = [
+      { type: 'first', target: 1, reqText: 'Completa tu 1er cuestionario', check: function (st) { return st.completadas >= 1; } },
+      { type: 'points', target: 40, reqText: '40 puntos acumulados', check: function (st) { return st.puntaje_total >= 40; } },
+      { type: 'points', target: 100, reqText: '100 puntos acumulados', check: function (st) { return st.puntaje_total >= 100; } },
+      { type: 'points', target: 180, reqText: '180 puntos acumulados', check: function (st) { return st.puntaje_total >= 180; } },
+      { type: 'points', target: 280, reqText: '280 puntos acumulados', check: function (st) { return st.puntaje_total >= 280; } },
+      { type: 'points', target: 400, reqText: '400 puntos acumulados', check: function (st) { return st.puntaje_total >= 400; } },
+      { type: 'points', target: 540, reqText: '540 puntos acumulados', check: function (st) { return st.puntaje_total >= 540; } },
+      { type: 'points', target: 700, reqText: '700 puntos acumulados', check: function (st) { return st.puntaje_total >= 700; } },
+      { type: 'points', target: 880, reqText: '880 puntos acumulados', check: function (st) { return st.puntaje_total >= 880; } },
+      { type: 'points', target: 1080, reqText: '1080 puntos acumulados', check: function (st) { return st.puntaje_total >= 1080; } },
+      { type: 'points', target: 1300, reqText: '1300 puntos acumulados', check: function (st) { return st.puntaje_total >= 1300; } }
+    ];
+
+    const frameMilestones = [
+      { type: 'points', target: 70, reqText: '70 puntos acumulados', check: function (st) { return st.puntaje_total >= 70; } },
+      { type: 'points', target: 230, reqText: '230 puntos acumulados', check: function (st) { return st.puntaje_total >= 230; } },
+      { type: 'points', target: 460, reqText: '460 puntos acumulados', check: function (st) { return st.puntaje_total >= 460; } },
+      { type: 'points', target: 780, reqText: '780 puntos acumulados', check: function (st) { return st.puntaje_total >= 780; } }
+    ];
+
+    // Skins = premios grandes (cambios completos de tema y fondo)
+    const skinMilestones = [
+      { type: 'points', target: 150, reqText: 'Gran Premio: 150 puntos', check: function (st) { return st.puntaje_total >= 150; } },
+      { type: 'points', target: 340, reqText: 'Gran Premio: 340 puntos', check: function (st) { return st.puntaje_total >= 340; } },
+      { type: 'points', target: 580, reqText: 'Gran Premio: 580 puntos', check: function (st) { return st.puntaje_total >= 580; } },
+      { type: 'points', target: 840, reqText: 'Gran Premio: 840 puntos', check: function (st) { return st.puntaje_total >= 840; } },
+      { type: 'points', target: 1120, reqText: 'Gran Premio: 1120 puntos', check: function (st) { return st.puntaje_total >= 1120; } },
+      { type: 'points', target: 1450, reqText: 'Premio Legendario: 1450 puntos', check: function (st) { return st.puntaje_total >= 1450; } }
+    ];
+
+    AVATAR_CATALOG = BASE_AVATARS.map(function (a) {
+      return Object.assign({}, a, { reqText: 'Inicial', target: 0, type: 'base', check: function () { return true; } });
+    }).concat(randAvatars.map(function (a, i) {
+      const m = avatarMilestones[i] || avatarMilestones[avatarMilestones.length - 1];
+      return Object.assign({}, a, m);
+    }));
+
+    FRAME_CATALOG = BASE_FRAMES.map(function (f) {
+      return Object.assign({}, f, { reqText: 'Inicial', target: 0, type: 'base', check: function () { return true; } });
+    }).concat(randFrames.map(function (f, i) {
+      const m = frameMilestones[i] || frameMilestones[frameMilestones.length - 1];
+      return Object.assign({}, f, m);
+    }));
+
+    SKIN_CATALOG = [
+      Object.assign({}, BASE_SKINS[0], { reqText: 'Inicial', target: 0, type: 'base', check: function () { return true; } })
+    ].concat(randSkins.map(function (s, i) {
+      const m = skinMilestones[i] || skinMilestones[skinMilestones.length - 1];
+      return Object.assign({}, s, m);
+    })).concat([
+      Object.assign({}, BASE_SKINS[1], { reqText: 'Siempre disponible', target: 0, type: 'base', check: function () { return true; } })
+    ]);
+
+    // Escalera unificada ordenada por dificultad para anunciar SIEMPRE el próximo premio
+    const ladder = [];
+    AVATAR_CATALOG.forEach(function (a) {
+      if (a.type !== 'base') {
+        ladder.push({ key: 'av_' + a.id, kind: 'Avatar', label: a.id + ' ' + a.name, type: a.type, target: a.target, reqText: a.reqText, check: a.check });
+      }
+    });
+    FRAME_CATALOG.forEach(function (f) {
+      if (f.type !== 'base') {
+        ladder.push({ key: 'fr_' + f.id, kind: 'Marco', label: f.name, type: f.type, target: f.target, reqText: f.reqText, check: f.check });
+      }
+    });
+    SKIN_CATALOG.forEach(function (s) {
+      if (s.type !== 'base') {
+        ladder.push({ key: 'sk_' + s.id, kind: 'Skin (Gran Premio)', label: s.name, type: s.type, target: s.target, reqText: s.reqText, check: s.check });
+      }
+    });
+
+    ladder.sort(function (a, b) {
+      if (a.type === 'first' && b.type !== 'first') return -1;
+      if (b.type === 'first' && a.type !== 'first') return 1;
+      return a.target - b.target;
+    });
+    REWARD_LADDER = ladder;
+  }
 
   let state = {
     session: null,
-    skinInclusive: localStorage.getItem(SKIN_KEY) === '1',
+    activeSkin: localStorage.getItem(SKIN_KEY) || 'galactic',
+    previousNonInclusiveSkin: 'galactic',
+    activeAvatar: localStorage.getItem(AVATAR_KEY) || '🦊',
+    activeFrame: localStorage.getItem(FRAME_KEY) || 'default',
     hideStressors: localStorage.getItem(HIDE_STRESS_KEY) === '1',
+    stats: {
+      intentos_totales: 0,
+      completadas: 0,
+      evaluaciones_distintas: 0,
+      puntaje_total: 0,
+      medallas_oro: 0,
+      medallas_plata: 0,
+      estrellas_totales: 0,
+      decimas_totales: 0
+    },
     selectedSubject: 'TODAS',
     evaluations: [],
-    view: 'lobby', // 'lobby' | 'play' | 'summary'
+    view: 'lobby', // 'lobby' | 'play' | 'summary' | 'customize' | 'focus_reset'
     game: null,
-    lastSummary: null
+    lastSummary: null,
+    focusGuardActive: false,
+    blurTimer: null
   };
+
+  function isInclusive() {
+    return state.activeSkin === 'inclusive';
+  }
 
   function mount(session) {
     state.session = session;
+    buildStudentRewardCatalog_(session.correo);
     state.view = 'lobby';
     state.game = null;
     state.lastSummary = null;
+    if (state.activeSkin !== 'inclusive') {
+      state.previousNonInclusiveSkin = state.activeSkin;
+    }
     renderShell();
-    loadEvaluations();
+    loadStudentData();
+  }
+
+  async function loadStudentData() {
+    try {
+      const results = await Promise.all([
+        window.API.post('list_student_evaluations', {
+          correoEstudiante: state.session.correo,
+          curso: state.session.curso
+        }, { loadingText: 'Cargando tus desafíos y premios...' }),
+        window.API.post('student_get_profile', {
+          correoEstudiante: state.session.correo
+        }, { silent: true }).catch(function () { return null; })
+      ]);
+
+      state.evaluations = (results[0] && results[0].evaluaciones) || [];
+      const prof = results[1];
+      if (prof) {
+        if (prof.avatar) {
+          state.activeAvatar = prof.avatar;
+          localStorage.setItem(AVATAR_KEY, prof.avatar);
+        }
+        if (prof.skin) {
+          state.activeSkin = prof.skin;
+          localStorage.setItem(SKIN_KEY, prof.skin);
+          if (prof.skin !== 'inclusive') state.previousNonInclusiveSkin = prof.skin;
+        }
+        if (prof.frame) {
+          state.activeFrame = prof.frame;
+          localStorage.setItem(FRAME_KEY, prof.frame);
+        }
+        if (prof.stats) {
+          state.stats = Object.assign(state.stats, prof.stats);
+        }
+      }
+      applySkinClasses();
+      updateTopBarUI();
+      renderLobby();
+    } catch (err) {
+      window.API.toast(err.message, 'error');
+      renderLobby();
+    }
   }
 
   function toggleInclusiveSkin() {
-    state.skinInclusive = !state.skinInclusive;
-    localStorage.setItem(SKIN_KEY, state.skinInclusive ? '1' : '0');
-    if (state.skinInclusive) {
-      state.hideStressors = true;
-      localStorage.setItem(HIDE_STRESS_KEY, '1');
-    } else {
+    if (isInclusive()) {
+      state.activeSkin = state.previousNonInclusiveSkin || 'galactic';
       state.hideStressors = false;
       localStorage.setItem(HIDE_STRESS_KEY, '0');
+    } else {
+      state.previousNonInclusiveSkin = state.activeSkin;
+      state.activeSkin = 'inclusive';
+      state.hideStressors = true;
+      localStorage.setItem(HIDE_STRESS_KEY, '1');
     }
+    localStorage.setItem(SKIN_KEY, state.activeSkin);
     applySkinClasses();
-    updateTopBarButtons();
+    updateTopBarUI();
+    persistProfileSilent();
   }
 
   function toggleHideStressors() {
     state.hideStressors = !state.hideStressors;
     localStorage.setItem(HIDE_STRESS_KEY, state.hideStressors ? '1' : '0');
     applySkinClasses();
-    updateTopBarButtons();
+    updateTopBarUI();
   }
 
   function applySkinClasses() {
     const app = document.getElementById('studentApp');
     if (!app) return;
-    app.classList.toggle('skin-inclusive', state.skinInclusive);
+    app.classList.remove(
+      'skin-galactic', 'skin-arcade', 'skin-sunset', 'skin-ocean',
+      'skin-neon', 'skin-forest', 'skin-royal', 'skin-inclusive'
+    );
+    app.classList.add('skin-' + (state.activeSkin || 'galactic'));
     app.classList.toggle('hide-stressors', state.hideStressors);
   }
 
-  function updateTopBarButtons() {
+  function updateTopBarUI() {
+    const avatarBtn = document.getElementById('btnOpenCustomize');
+    if (avatarBtn) {
+      avatarBtn.textContent = state.activeAvatar;
+      avatarBtn.className = 'student-avatar-btn frame-' + (state.activeFrame || 'default');
+    }
+
     const btnSkin = document.getElementById('btnInclusiveSkin');
     if (btnSkin) {
-      btnSkin.setAttribute('aria-pressed', state.skinInclusive ? 'true' : 'false');
-      btnSkin.textContent = state.skinInclusive ? 'Skin Inclusiva: ON' : 'Skin Inclusiva';
+      btnSkin.setAttribute('aria-pressed', isInclusive() ? 'true' : 'false');
+      btnSkin.textContent = isInclusive() ? 'Inclusiva: ON' : 'Inclusiva';
     }
     const btnStress = document.getElementById('btnToggleStressors');
     if (btnStress) {
-      btnStress.classList.toggle('hidden', !state.skinInclusive);
-      btnStress.textContent = state.hideStressors ? 'Rachas ocultas' : 'Mostrar rachas';
+      btnStress.classList.toggle('hidden', !isInclusive());
+      btnStress.textContent = state.hideStressors ? 'Sin rachas' : 'Ver rachas';
     }
   }
 
-  function playTone(isCorrect) {
-    if (state.skinInclusive) return; // Silencio total en Skin Inclusiva
+  function persistProfileSilent() {
+    window.API.post('student_save_profile', {
+      correoEstudiante: state.session.correo,
+      avatar: state.activeAvatar,
+      skin: state.activeSkin,
+      frame: state.activeFrame
+    }, { silent: true }).catch(function () {
+      // Ignorar si falla sincronización silenciosa
+    });
+  }
+
+  function getUnlockedSnapshot_(st) {
+    const keys = {};
+    AVATAR_CATALOG.forEach(function (a) { if (a.check(st)) keys['av_' + a.id] = a.id + ' ' + a.name; });
+    SKIN_CATALOG.forEach(function (s) { if (s.check(st)) keys['sk_' + s.id] = 'Skin ' + s.name; });
+    FRAME_CATALOG.forEach(function (f) { if (f.check(st)) keys['fr_' + f.id] = 'Marco ' + f.name; });
+    return keys;
+  }
+
+  function getNextLockedReward_(st) {
+    const next = REWARD_LADDER.find(function (item) { return !item.check(st); }) || null;
+    if (!next) return null;
+    const missingPts = next.type === 'points' ? Math.max(0, next.target - (st.puntaje_total || 0)) : 0;
+    const progressPct = next.type === 'points'
+      ? Math.min(99, Math.round(((st.puntaje_total || 0) / Math.max(1, next.target)) * 100))
+      : 0;
+    return Object.assign({}, next, {
+      missingPts: missingPts,
+      progressPct: progressPct
+    });
+  }
+
+  function playTone(mode) {
+    if (isInclusive()) return; // Silencio total en Skin Inclusiva
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
+
+      if (mode === 'medal') {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach(function (freq, i) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.09);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.09 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.09);
+          osc.stop(ctx.currentTime + i * 0.09 + 0.26);
+        });
+        return;
+      }
+
+      const isCorrect = mode === 'ok';
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = isCorrect ? 'triangle' : 'sine';
@@ -94,25 +398,80 @@ window.StudentModule = (function () {
     }
   }
 
+  function launchConfetti() {
+    if (isInclusive()) return; // Sin animaciones bruscas en Skin Inclusiva
+    const existing = document.getElementById('confettiCanvas');
+    if (existing) existing.remove();
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'confettiCanvas';
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    const colors = ['#FACC15', '#38BDF8', '#4ADE80', '#F472B6', '#A78BFA', '#FB923C'];
+    const particles = [];
+    for (let i = 0; i < 110; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 140,
+        w: 6 + Math.random() * 7,
+        h: 8 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 3 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2,
+        color: colors[i % colors.length]
+      });
+    }
+
+    let frames = 0;
+    function tick() {
+      frames += 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(function (p) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      if (frames < 155) {
+        requestAnimationFrame(tick);
+      } else {
+        canvas.remove();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
   function renderShell() {
     const root = document.getElementById('appRoot');
     const s = state.session;
     const esc = window.API.escapeHtml;
 
     root.innerHTML = `
-      <div id="studentApp" class="student-app ${state.skinInclusive ? 'skin-inclusive' : ''} ${state.hideStressors ? 'hide-stressors' : ''}">
+      <div id="studentApp" class="student-app skin-${esc(state.activeSkin)} ${state.hideStressors ? 'hide-stressors' : ''}">
         <div class="student-shell">
           <header class="student-topbar">
-            <div class="student-user-meta">
-              <span class="student-user-name">${esc(s.nombre)}</span>
-              <span class="student-user-course">${esc(s.curso || 'Sin curso')}</span>
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <button id="btnOpenCustomize" type="button" class="student-avatar-btn" title="Personalizar avatar y skin">${esc(state.activeAvatar)}</button>
+              <div class="student-user-meta">
+                <span class="student-user-name">${esc(s.nombre)}</span>
+                <span class="student-user-course">${esc(s.curso || 'Sin curso')}</span>
+              </div>
             </div>
             <div class="student-top-actions">
-              <button id="btnInclusiveSkin" type="button" class="inclusive-toggle" aria-pressed="${state.skinInclusive ? 'true' : 'false'}">
-                ${state.skinInclusive ? 'Skin Inclusiva: ON' : 'Skin Inclusiva'}
+              <button id="btnInclusiveSkin" type="button" class="inclusive-toggle" aria-pressed="${isInclusive() ? 'true' : 'false'}">
+                ${isInclusive() ? 'Inclusiva: ON' : 'Inclusiva'}
               </button>
-              <button id="btnToggleStressors" type="button" class="inclusive-toggle ${state.skinInclusive ? '' : 'hidden'}">
-                ${state.hideStressors ? 'Rachas ocultas' : 'Mostrar rachas'}
+              <button id="btnToggleStressors" type="button" class="inclusive-toggle ${isInclusive() ? '' : 'hidden'}">
+                ${state.hideStressors ? 'Sin rachas' : 'Ver rachas'}
               </button>
               <button id="btnStudentLogout" type="button" class="btn btn-outline btn-sm">Salir</button>
             </div>
@@ -123,31 +482,148 @@ window.StudentModule = (function () {
       </div>
     `;
 
+    document.getElementById('btnOpenCustomize').addEventListener('click', function () {
+      if (state.view === 'play') {
+        window.API.toast('Termina o guarda tu desafío actual para cambiar tu perfil.', 'info');
+        return;
+      }
+      renderCustomize();
+    });
     document.getElementById('btnInclusiveSkin').addEventListener('click', toggleInclusiveSkin);
     document.getElementById('btnToggleStressors').addEventListener('click', toggleHideStressors);
     document.getElementById('btnStudentLogout').addEventListener('click', function () {
+      detachFocusGuard();
       window.AuthModule.logout();
     });
   }
 
-  async function loadEvaluations() {
-    try {
-      const data = await window.API.post('list_student_evaluations', {
-        correoEstudiante: state.session.correo,
-        curso: state.session.curso
-      }, { loadingText: 'Cargando tus desafíos disponibles...' });
-      state.evaluations = data.evaluaciones || [];
-      renderLobby();
-    } catch (err) {
-      window.API.toast(err.message, 'error');
-      renderLobby();
+  /* ==========================================================================
+   * MODO CONCENTRACIÓN: CIERRE Y REINICIO A 0 AL SALIR DE LA APP / PESTAÑA
+   * ========================================================================== */
+
+  function onVisibilityChange_() {
+    if (!state.focusGuardActive || state.view !== 'play') return;
+    if (document.hidden) {
+      handleFocusViolation_();
     }
+  }
+
+  function onWindowBlur_() {
+    if (!state.focusGuardActive || state.view !== 'play') return;
+    clearTimeout(state.blurTimer);
+    state.blurTimer = setTimeout(function () {
+      if (state.focusGuardActive && state.view === 'play' && !document.hasFocus()) {
+        handleFocusViolation_();
+      }
+    }, 1200);
+  }
+
+  function onWindowFocus_() {
+    clearTimeout(state.blurTimer);
+  }
+
+  function onBlockCopy_(ev) {
+    if (state.view === 'play') {
+      ev.preventDefault();
+      window.API.toast('Copiar texto está deshabilitado durante la evaluación.', 'warning');
+    }
+  }
+
+  function onBlockKeydown_(ev) {
+    if (state.view !== 'play') return;
+    if (ev.key === 'PrintScreen') {
+      ev.preventDefault();
+      window.API.toast('Las capturas de pantalla no están permitidas durante la evaluación.', 'warning');
+    }
+  }
+
+  function attachFocusGuard() {
+    detachFocusGuard();
+    state.focusGuardActive = true;
+    document.addEventListener('visibilitychange', onVisibilityChange_);
+    window.addEventListener('blur', onWindowBlur_);
+    window.addEventListener('focus', onWindowFocus_);
+    document.addEventListener('copy', onBlockCopy_);
+    document.addEventListener('cut', onBlockCopy_);
+    document.addEventListener('contextmenu', onBlockCopy_);
+    window.addEventListener('keydown', onBlockKeydown_);
+  }
+
+  function detachFocusGuard() {
+    state.focusGuardActive = false;
+    clearTimeout(state.blurTimer);
+    document.removeEventListener('visibilitychange', onVisibilityChange_);
+    window.removeEventListener('blur', onWindowBlur_);
+    window.removeEventListener('focus', onWindowFocus_);
+    document.removeEventListener('copy', onBlockCopy_);
+    document.removeEventListener('cut', onBlockCopy_);
+    document.removeEventListener('contextmenu', onBlockCopy_);
+    window.removeEventListener('keydown', onBlockKeydown_);
+  }
+
+  function handleFocusViolation_() {
+    const g = state.game;
+    detachFocusGuard();
+    if (!g) return;
+
+    const evalId = g.evalId;
+    const titulo = g.titulo;
+    state.game = null;
+    state.view = 'focus_reset';
+
+    // Registrar cierre y reinicio a 0 en Google Sheets de forma silenciosa
+    window.API.post('submit_attempt', {
+      correoEstudiante: state.session.correo,
+      nombreEstudiante: state.session.nombre,
+      curso: state.session.curso,
+      eval_id: evalId,
+      estado: 'INCOMPLETA',
+      motivo_cierre: 'SALIDA_DE_PANTALLA',
+      respuestas: []
+    }, { silent: true }).catch(function () {});
+
+    renderFocusResetScreen_(evalId, titulo);
+  }
+
+  function renderFocusResetScreen_(evalId, titulo) {
+    const main = document.getElementById('studentMain');
+    const esc = window.API.escapeHtml;
+    if (!main) return;
+
+    main.innerHTML = `
+      <section class="summary-card">
+        <span class="badge badge-danger">Evaluación cerrada</span>
+        <div class="reward-hero">
+          <span class="reward-hero-icon">🛡️</span>
+          <h2 style="margin:8px 0 6px;">Intento reiniciado a 0</h2>
+          <p style="margin:0;opacity:0.9;font-size:0.92rem;">
+            Saliste de la aplicación o cambiaste de pestaña mientras respondías <strong>${esc(titulo)}</strong>.
+            Por seguridad académica, el cuestionario se cerró y tu puntaje volvió a <strong>0</strong>.
+          </p>
+        </div>
+
+        <div class="alert alert-warning" style="margin:14px 0;font-size:0.86rem;text-align:left;">
+          Para completar la actividad, mantente dentro de esta pantalla sin abrir otras aplicaciones (como WhatsApp o navegadores) hasta terminar.
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button id="btnRestartFromZero" type="button" class="btn btn-accent btn-block btn-lg">Comenzar nuevo intento desde 0</button>
+          <button id="btnResetBackLobby" type="button" class="btn btn-outline btn-block">Volver a mis desafíos</button>
+        </div>
+      </section>
+    `;
+
+    document.getElementById('btnRestartFromZero').addEventListener('click', function () {
+      startEvaluation(evalId);
+    });
+    document.getElementById('btnResetBackLobby').addEventListener('click', loadStudentData);
   }
 
   function renderLobby() {
     state.view = 'lobby';
     const main = document.getElementById('studentMain');
     const esc = window.API.escapeHtml;
+    const st = state.stats;
 
     const subjects = ['TODAS'];
     state.evaluations.forEach(function (ev) {
@@ -160,11 +636,42 @@ window.StudentModule = (function () {
       ? state.evaluations
       : state.evaluations.filter(function (ev) { return ev.asignatura === state.selectedSubject; });
 
+    const nextReward = getNextLockedReward_(st);
+
     main.innerHTML = `
+      <div class="reward-banner-bar">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <span class="reward-pill">🏆 ${st.puntaje_total || 0} pts</span>
+          <span class="reward-pill">🥇 ${st.medallas_oro}</span>
+          <span class="reward-pill">🥈 ${st.medallas_plata}</span>
+          <span class="reward-pill">⭐ ${st.estrellas_totales}</span>
+          ${st.decimas_totales > 0 ? `<span class="decimas-tag">+${st.decimas_totales} décimas</span>` : ''}
+        </div>
+        <button id="btnGoCustomize" type="button" class="btn btn-outline btn-sm">Premios y Skins</button>
+      </div>
+
+      ${nextReward ? `
+        <div class="next-unlock-card">
+          <div>
+            🎁 <strong>Próximo premio sorpresa:</strong> ${esc(nextReward.kind)} <em>${esc(nextReward.label)}</em>
+          </div>
+          <div style="margin-top:4px;opacity:0.9;">
+            ${nextReward.type === 'first'
+              ? '¡Completa tu primer cuestionario para desbloquear tu primer premio al instante!'
+              : ('Te faltan <strong>' + nextReward.missingPts + ' puntos</strong> (meta: ' + nextReward.target + ' pts acumulados)')}
+          </div>
+          ${nextReward.type === 'points' ? `
+            <div class="game-progress-track" style="height:8px;margin:8px 0 0;">
+              <div class="game-progress-fill" style="width:${nextReward.progressPct}%"></div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
       <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
         <div>
           <h2 style="margin:0;font-size:1.25rem;">Tus desafíos activos</h2>
-          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.82;">Aprende jugando y supera tu mejor puntaje.</p>
+          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.84;">Gana medallas, estrellas y desbloquea nuevos skins y avatares.</p>
         </div>
         <button id="btnRefreshStudent" type="button" class="btn btn-outline btn-sm">Actualizar</button>
       </div>
@@ -181,25 +688,30 @@ window.StudentModule = (function () {
           <p style="font-size:0.9rem;opacity:0.82;margin:0;">Cuando tus docentes publiquen una guía para <strong>${esc(state.session.curso)}</strong>, aparecerá aquí automáticamente.</p>
         </div>
       ` : filtered.map(function (ev) {
-        const p = ev.progreso || { intentos: 0, mejor_puntaje: 0, ultimo_estado: 'PENDIENTE' };
-        const statusBadge = p.ultimo_estado === 'COMPLETADA'
-          ? '<span class="badge badge-success">Completada</span>'
-          : (p.ultimo_estado === 'INCOMPLETA'
-            ? '<span class="badge badge-warning">Incompleta</span>'
-            : '<span class="badge badge-info">Nueva</span>');
+        const p = ev.progreso || { intentos: 0, mejor_puntaje: 0, mejor_porcentaje: 0, medalla: 'NINGUNA', estrellas: 0, ultimo_estado: 'PENDIENTE' };
+        const medalChip = p.medalla === 'ORO'
+          ? '<span class="badge badge-warning">🥇 Medalla de Oro (100%)</span>'
+          : (p.medalla === 'PLATA'
+            ? '<span class="badge badge-info">🥈 Medalla de Plata (' + p.mejor_porcentaje + '%)</span>'
+            : (p.intentos > 0 ? '<span class="badge badge-neutral">' + p.mejor_porcentaje + '% logro</span>' : '<span class="badge badge-info">Nueva</span>'));
 
         return `
           <article class="student-lobby-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span class="badge badge-neutral">${esc(ev.asignatura)}</span>
-              ${statusBadge}
+              ${medalChip}
             </div>
             <h3>${esc(ev.titulo)}</h3>
+            ${ev.ofrece_decimas ? `
+              <div style="margin-bottom:10px;">
+                <span class="decimas-tag">🏆 Premio: +${ev.valor_decimas} décimas al lograr 100%</span>
+              </div>
+            ` : ''}
             <div class="student-meta-row">
               <span>${ev.total_preguntas} ítems</span>
               <span>+${ev.puntos_acierto} / -${ev.penalizacion_error} pts</span>
               <span>Intentos: <strong>${p.intentos}</strong></span>
-              <span>Mejor puntaje: <strong>${p.mejor_puntaje} pts</strong></span>
+              <span>Mejor: <strong>${p.mejor_puntaje}/${ev.puntaje_maximo_posible} pts</strong></span>
             </div>
             <button type="button" class="btn btn-accent btn-block btn-play-eval" data-eval-id="${esc(ev.eval_id)}">
               ${p.intentos > 0 ? 'Volver a intentar' : 'Comenzar desafío'}
@@ -209,7 +721,8 @@ window.StudentModule = (function () {
       }).join('')}
     `;
 
-    document.getElementById('btnRefreshStudent').addEventListener('click', loadEvaluations);
+    document.getElementById('btnRefreshStudent').addEventListener('click', loadStudentData);
+    document.getElementById('btnGoCustomize').addEventListener('click', renderCustomize);
     main.querySelectorAll('.chip-filter').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.selectedSubject = btn.getAttribute('data-asig');
@@ -222,6 +735,135 @@ window.StudentModule = (function () {
       });
     });
   }
+
+  /* ==========================================================================
+   * PERSONALIZACIÓN: AVATARES Y SKINS DESBLOQUEABLES
+   * ========================================================================== */
+
+  function renderCustomize() {
+    state.view = 'customize';
+    const main = document.getElementById('studentMain');
+    const esc = window.API.escapeHtml;
+    const st = state.stats;
+
+    main.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;font-size:1.25rem;">Personaliza tu perfil</h2>
+          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.84;">Juega y gana estrellas o medallas para desbloquear todo.</p>
+        </div>
+        <button id="btnBackLobbyFromCustom" type="button" class="btn btn-outline btn-sm">← Volver</button>
+      </div>
+
+      <div class="reward-banner-bar">
+        <span class="reward-pill">🏆 ${st.puntaje_total || 0} pts</span>
+        <span class="reward-pill">🥇 Oro: ${st.medallas_oro}</span>
+        <span class="reward-pill">🥈 Plata: ${st.medallas_plata}</span>
+        <span class="reward-pill">⭐ Estrellas: ${st.estrellas_totales}</span>
+        <span class="reward-pill">✅ Completados: ${st.completadas}</span>
+      </div>
+
+      <section class="student-lobby-card">
+        <h3 style="margin-top:0;">Marcos para tu Avatar</h3>
+        <div class="customize-grid">
+          ${FRAME_CATALOG.map(function (fr) {
+            const unlocked = fr.check(st);
+            const equipped = state.activeFrame === fr.id;
+            return `
+              <button type="button" class="skin-card ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-frame="${esc(fr.id)}" ${unlocked ? '' : 'disabled'}>
+                <div class="skin-swatch" style="height:22px;background:${fr.swatch};"></div>
+                <div style="font-weight:700;font-size:0.82rem;">${unlocked ? '' : '🔒 '}${esc(fr.name)}</div>
+                <div style="font-size:0.72rem;opacity:0.78;margin-top:2px;">${equipped ? 'En uso' : esc(fr.reqText)}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </section>
+
+      <section class="student-lobby-card">
+        <h3 style="margin-top:0;">Elige tu personaje (Avatar)</h3>
+        <div class="customize-grid">
+          ${AVATAR_CATALOG.map(function (av) {
+            const unlocked = av.check(st);
+            const equipped = state.activeAvatar === av.id;
+            return `
+              <button type="button" class="avatar-card ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-avatar="${esc(av.id)}" ${unlocked ? '' : 'disabled'}>
+                <span class="avatar-emoji">${unlocked ? av.id : '🔒'}</span>
+                <div style="font-weight:700;font-size:0.84rem;">${esc(av.name)}</div>
+                <div style="font-size:0.72rem;opacity:0.78;margin-top:2px;">${equipped ? 'En uso' : esc(av.reqText)}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </section>
+
+      <section class="student-lobby-card">
+        <h3 style="margin-top:0;">Elige tu Skin (Estilo visual)</h3>
+        <div class="customize-grid" style="grid-template-columns:repeat(auto-fill, minmax(145px, 1fr));">
+          ${SKIN_CATALOG.map(function (sk) {
+            const unlocked = sk.check(st);
+            const equipped = state.activeSkin === sk.id;
+            return `
+              <button type="button" class="skin-card ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-skin="${esc(sk.id)}" ${unlocked ? '' : 'disabled'}>
+                <div class="skin-swatch" style="background:${sk.swatch};"></div>
+                <div style="font-weight:700;font-size:0.86rem;">${unlocked ? '' : '🔒 '}${esc(sk.name)}</div>
+                <div style="font-size:0.74rem;opacity:0.78;margin-top:2px;">${equipped ? 'Activa' : esc(sk.reqText)}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    `;
+
+    document.getElementById('btnBackLobbyFromCustom').addEventListener('click', renderLobby);
+
+    main.querySelectorAll('[data-avatar]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.activeAvatar = btn.getAttribute('data-avatar');
+        localStorage.setItem(AVATAR_KEY, state.activeAvatar);
+        updateTopBarUI();
+        persistProfileSilent();
+        window.API.toast('Avatar actualizado: ' + state.activeAvatar, 'success');
+        renderCustomize();
+      });
+    });
+
+    main.querySelectorAll('[data-frame]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.activeFrame = btn.getAttribute('data-frame');
+        localStorage.setItem(FRAME_KEY, state.activeFrame);
+        updateTopBarUI();
+        persistProfileSilent();
+        window.API.toast('Marco de avatar equipado.', 'success');
+        renderCustomize();
+      });
+    });
+
+    main.querySelectorAll('[data-skin]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const skinId = btn.getAttribute('data-skin');
+        state.activeSkin = skinId;
+        if (skinId !== 'inclusive') {
+          state.previousNonInclusiveSkin = skinId;
+          state.hideStressors = false;
+          localStorage.setItem(HIDE_STRESS_KEY, '0');
+        } else {
+          state.hideStressors = true;
+          localStorage.setItem(HIDE_STRESS_KEY, '1');
+        }
+        localStorage.setItem(SKIN_KEY, skinId);
+        applySkinClasses();
+        updateTopBarUI();
+        persistProfileSilent();
+        window.API.toast('Skin activada correctamente.', 'success');
+        renderCustomize();
+      });
+    });
+  }
+
+  /* ==========================================================================
+   * MOTOR DE JUEGO (5 TIPOS DE ÍTEMS, BARAJADO VISUAL, EVALUACIÓN POR opt_id)
+   * ========================================================================== */
 
   async function startEvaluation(evalId) {
     try {
@@ -236,7 +878,6 @@ window.StudentModule = (function () {
         return;
       }
 
-      // Preparar orden visual barajado por pregunta (sin alterar opt_id)
       const prepared = preguntas.map(function (q) {
         return {
           raw: q,
@@ -247,6 +888,9 @@ window.StudentModule = (function () {
         };
       });
 
+      const incentivo = (data.mazo && data.mazo.config_incentivo) || {};
+      const modoConcentracion = incentivo.modo_concentracion !== false;
+
       state.view = 'play';
       state.game = {
         evalId: data.eval_id,
@@ -256,6 +900,7 @@ window.StudentModule = (function () {
         curso: data.curso,
         puntosAcierto: Number(data.puntos_acierto) || 10,
         penalizacionError: Number(data.penalizacion_error) || 2,
+        modoConcentracion: modoConcentracion,
         questions: prepared,
         index: 0,
         score: 0,
@@ -268,11 +913,16 @@ window.StudentModule = (function () {
         selectedOptIds: [],
         blankSlots: [],
         matchActiveConceptId: null,
-        matchPairs: {}, // concepto_opt_id -> definicion_opt_id
+        matchPairs: {},
         respuestasRegistradas: []
       };
 
       initCurrentQuestionState();
+      if (modoConcentracion) {
+        attachFocusGuard();
+      } else {
+        detachFocusGuard();
+      }
       renderPlay();
     } catch (err) {
       window.API.toast(err.message, 'error');
@@ -331,7 +981,7 @@ window.StudentModule = (function () {
         </div>
         <div class="hud-pill streak stressor-el">
           <span class="hud-label">Racha</span>
-          <span class="hud-value">${g.streak}</span>
+          <span class="hud-value">${g.streak >= 3 ? '🔥 ' + g.streak : g.streak}</span>
         </div>
         <div class="hud-pill progress-pill">
           <span class="hud-label">Pregunta</span>
@@ -343,7 +993,15 @@ window.StudentModule = (function () {
         <div class="game-progress-fill" style="width:${pct}%"></div>
       </div>
 
-      <section class="question-card">
+      ${g.modoConcentracion ? `
+        <div class="focus-banner">
+          <span>🛡️</span>
+          <span><strong>Modo concentración activo:</strong> si sales de la app o cambias de pestaña, el cuestionario se cierra y vuelve a 0.</span>
+        </div>
+      ` : ''}
+
+      <section class="question-card exam-protected">
+        <div class="exam-watermark" aria-hidden="true">${esc(state.session.correo)} · ${esc(state.session.curso || '')}</div>
         <span class="question-type-badge">${esc(typeLabel)}</span>
         ${q.tipo === 'completar' ? renderCompletarStemHtml_(q, g) : `<h3 class="question-stem">${esc(q.enunciado)}</h3>`}
         <p class="question-instruction">${esc(instruction)}</p>
@@ -359,7 +1017,7 @@ window.StudentModule = (function () {
             <button id="btnCheckAnswer" type="button" class="btn btn-success btn-block btn-lg">Comprobar respuesta</button>
           ` : `
             <button id="btnNextQuestion" type="button" class="btn btn-accent btn-block btn-lg">
-              ${g.index + 1 < total ? 'Siguiente pregunta' : 'Ver resultado final'}
+              ${g.index + 1 < total ? 'Siguiente pregunta' : 'Ver premio y resultado final'}
             </button>
           `}
         </div>
@@ -448,7 +1106,6 @@ window.StudentModule = (function () {
       `;
     }
 
-    // multiacierto, verdadero_falso, termino_excluido
     return `
       <div class="option-list">
         ${item.shuffledOptions.map(function (opt) {
@@ -536,7 +1193,6 @@ window.StudentModule = (function () {
               window.API.toast('Primero toca un concepto de arriba.', 'info');
               return;
             }
-            // Liberar si otra pareja usaba esta definición
             Object.keys(g.matchPairs).forEach(function (cId) {
               if (g.matchPairs[cId] === dId) delete g.matchPairs[cId];
             });
@@ -674,11 +1330,12 @@ window.StudentModule = (function () {
       referencia: q.referencia_guia || ''
     };
 
-    playTone(isCorrect);
+    playTone(isCorrect ? 'ok' : 'err');
     renderPlay();
   }
 
   async function finishAttempt(estado) {
+    detachFocusGuard();
     const g = state.game;
     try {
       const res = await window.API.post('submit_attempt', {
@@ -688,7 +1345,22 @@ window.StudentModule = (function () {
         eval_id: g.evalId,
         estado: estado,
         respuestas: g.respuestasRegistradas
-      }, { loadingText: 'Guardando tu resultado...' });
+      }, { loadingText: 'Calculando tus premios y guardando...' });
+
+      const beforeUnlocked = getUnlockedSnapshot_(state.stats);
+      // Refrescar estadísticas globales para detectar desbloqueos nuevos
+      const prof = await window.API.post('student_get_profile', {
+        correoEstudiante: state.session.correo
+      }, { silent: true }).catch(function () { return null; });
+      if (prof && prof.stats) {
+        state.stats = Object.assign(state.stats, prof.stats);
+      }
+      const afterUnlocked = getUnlockedSnapshot_(state.stats);
+      const newlyUnlocked = Object.keys(afterUnlocked)
+        .filter(function (k) { return !beforeUnlocked[k]; })
+        .map(function (k) { return afterUnlocked[k]; });
+
+      const nextRewardAfter = getNextLockedReward_(state.stats);
 
       state.lastSummary = {
         titulo: g.titulo,
@@ -697,12 +1369,26 @@ window.StudentModule = (function () {
         estado: res.estado,
         etiquetaIntento: res.etiqueta_intento,
         puntaje: res.puntaje,
+        puntajeMaxPosible: res.puntaje_maximo_posible || (g.questions.length * g.puntosAcierto),
+        porcentajeLogro: res.porcentaje_logro || 0,
+        medalla: res.medalla || 'NINGUNA',
+        estrellas: res.estrellas || 0,
+        ofreceDecimas: Boolean(res.ofrece_decimas),
+        valorDecimas: Number(res.valor_decimas) || 0,
+        decimasObtenidas: Number(res.decimas_obtenidas) || 0,
         mejorPuntaje: res.mejor_puntaje,
         aciertos: res.aciertos,
         errores: res.errores,
-        totalPreguntas: g.questions.length
+        newlyUnlocked: newlyUnlocked,
+        nextReward: nextRewardAfter
       };
+
       renderSummary();
+
+      if (state.lastSummary.medalla === 'ORO' || state.lastSummary.medalla === 'PLATA') {
+        launchConfetti();
+        playTone('medal');
+      }
     } catch (err) {
       window.API.toast(err.message, 'error');
     }
@@ -714,16 +1400,77 @@ window.StudentModule = (function () {
     const sum = state.lastSummary;
     const esc = window.API.escapeHtml;
 
+    let heroIcon = '🧸';
+    let heroClass = 'bear-anim';
+    let heroTitle = '¡Sigue intentándolo, tú puedes!';
+    let heroSub = 'Te dejamos un osito de ánimo. Revisa lo aprendido y vuelve a intentarlo para ganar tu medalla.';
+
+    if (sum.medalla === 'ORO') {
+      heroIcon = '🥇';
+      heroClass = 'medal-anim';
+      heroTitle = '¡Medalla de Oro — 100% Perfecto!';
+      heroSub = '¡Dominaste completamente esta evaluación formativa!';
+    } else if (sum.medalla === 'PLATA') {
+      heroIcon = '🥈';
+      heroClass = 'medal-anim';
+      heroTitle = '¡Medalla de Plata (' + sum.porcentajeLogro + '%)!';
+      heroSub = '¡Gran trabajo! Estás a un paso de la Medalla de Oro (100%).';
+    }
+
+    const starsHtml = [1, 2, 3].map(function (n) {
+      return `<span class="star-item ${n <= sum.estrellas ? '' : 'empty'}">⭐</span>`;
+    }).join('');
+
     main.innerHTML = `
       <section class="summary-card">
         <span class="badge ${sum.estado === 'COMPLETADA' ? 'badge-success' : 'badge-warning'}">
           ${sum.estado === 'COMPLETADA' ? 'Evaluación Completada' : 'Guardada como Incompleta'}
         </span>
-        <h2 style="margin:12px 0 4px;">${esc(sum.titulo)}</h2>
-        <p style="margin:0;opacity:0.8;font-size:0.88rem;">${esc(sum.asignatura)} · Registro: <strong>${esc(sum.etiquetaIntento)}</strong></p>
 
-        <div class="summary-score-big">${sum.puntaje} pts</div>
-        <p style="margin:0 0 12px;font-size:0.9rem;">Mejor puntaje histórico: <strong>${sum.mejorPuntaje} pts</strong></p>
+        <div class="reward-hero">
+          <span class="reward-hero-icon ${heroClass}">${heroIcon}</span>
+          <div class="stars-row">${starsHtml}</div>
+          <h2 style="margin:4px 0 4px;">${esc(heroTitle)}</h2>
+          <p style="margin:0;opacity:0.86;font-size:0.9rem;">${esc(heroSub)}</p>
+        </div>
+
+        ${sum.decimasObtenidas > 0 ? `
+          <div class="decimas-unlocked-box">
+            🎉 ¡Desbloqueaste +${sum.decimasObtenidas} décimas para tu asignatura!
+          </div>
+        ` : (sum.ofreceDecimas && sum.porcentajeLogro < 100 ? `
+          <div class="alert alert-info" style="margin:12px 0;font-size:0.85rem;">
+            Alcanza el <strong>100%</strong> en un nuevo intento para desbloquear <strong>+${sum.valorDecimas} décimas</strong>.
+          </div>
+        ` : '')}
+
+        ${sum.newlyUnlocked && sum.newlyUnlocked.length ? `
+          <div class="decimas-unlocked-box" style="border-color:#4ADE80;">
+            🎁 ¡Premio desbloqueado!<br/>
+            <span style="font-weight:700;font-size:0.95rem;">${sum.newlyUnlocked.map(esc).join(' · ')}</span>
+          </div>
+        ` : ''}
+
+        ${sum.nextReward ? `
+          <div class="next-unlock-card" style="text-align:left;margin:10px 0 14px;">
+            <div>🎯 <strong>Tu próximo premio:</strong> ${esc(sum.nextReward.kind)} <em>${esc(sum.nextReward.label)}</em></div>
+            <div style="margin-top:4px;opacity:0.92;">
+              ${sum.nextReward.type === 'first'
+                ? 'Completa un cuestionario para desbloquear tu primer premio inmediato.'
+                : ('¡Te faltan solo <strong>' + sum.nextReward.missingPts + ' puntos extra</strong> para desbloquearlo! (Meta: ' + sum.nextReward.target + ' pts)')}
+            </div>
+            ${sum.nextReward.type === 'points' ? `
+              <div class="game-progress-track" style="height:8px;margin:8px 0 0;">
+                <div class="game-progress-fill" style="width:${sum.nextReward.progressPct}%"></div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        <div class="summary-score-big">${sum.puntaje} <span style="font-size:1.3rem;opacity:0.75;">/ ${sum.puntajeMaxPosible} pts</span></div>
+        <p style="margin:0 0 12px;font-size:0.88rem;">
+          Logro: <strong>${sum.porcentajeLogro}%</strong> · Mejor puntaje histórico: <strong>${sum.mejorPuntaje} pts</strong> · ${esc(sum.etiquetaIntento)}
+        </p>
 
         <div class="summary-stats-grid">
           <div class="summary-stat">
@@ -737,7 +1484,8 @@ window.StudentModule = (function () {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <button id="btnRetryEval" type="button" class="btn btn-accent btn-block btn-lg">Volver a intentar para superar tu puntaje</button>
+          <button id="btnRetryEval" type="button" class="btn btn-accent btn-block btn-lg">Volver a intentar</button>
+          <button id="btnSummaryCustomize" type="button" class="btn btn-success btn-block">Ver mis Avatares y Skins desbloqueados</button>
           <button id="btnBackToLobby" type="button" class="btn btn-outline btn-block">Volver a mis desafíos</button>
         </div>
       </section>
@@ -746,7 +1494,8 @@ window.StudentModule = (function () {
     document.getElementById('btnRetryEval').addEventListener('click', function () {
       startEvaluation(sum.evalId);
     });
-    document.getElementById('btnBackToLobby').addEventListener('click', loadEvaluations);
+    document.getElementById('btnSummaryCustomize').addEventListener('click', renderCustomize);
+    document.getElementById('btnBackToLobby').addEventListener('click', loadStudentData);
   }
 
   function shuffleArray_(arr) {

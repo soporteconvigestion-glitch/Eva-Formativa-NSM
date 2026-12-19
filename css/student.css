@@ -588,3 +588,504 @@
 .student-app.hide-stressors .stressor-el {
   display: none !important;
 }
+
+/* ============================================================================
+ * ANIMACIONES, PREMIOS, AVATARES, TIENDA DE PERSONALIZACIÓN Y CONFETI
+ * ============================================================================ */
+
+.student-avatar-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 2px solid #FACC15;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 1.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.student-avatar-btn:hover {
+  transform: scale(1.1) rotate(-4deg);
+}
+
+.reward-banner-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 0.85rem;
+}
+
+.reward-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+
+.decimas-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B, #FACC15);
+  color: #1E1B4B;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* Celebración de Medalla / Osito de consuelo */
+.reward-hero {
+  margin: 8px 0 12px;
+}
+
+.reward-hero-icon {
+  font-size: 4.4rem;
+  line-height: 1.1;
+  display: inline-block;
+}
+
+.reward-hero-icon.medal-anim {
+  animation: medalPop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reward-hero-icon.bear-anim {
+  animation: bearHug 1.6s ease-in-out infinite;
+}
+
+.stars-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1.9rem;
+  margin: 6px 0 10px;
+}
+
+.star-item {
+  display: inline-block;
+  animation: starPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+.star-item:nth-child(2) { animation-delay: 0.12s; }
+.star-item:nth-child(3) { animation-delay: 0.24s; }
+.star-item.empty { opacity: 0.25; filter: grayscale(1); }
+
+.decimas-unlocked-box {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(250, 204, 21, 0.2));
+  border: 2px solid #FACC15;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  font-weight: 800;
+  color: #FEF08A;
+}
+
+@keyframes medalPop {
+  0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+  65% { transform: scale(1.18) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes bearHug {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(-4deg); }
+}
+
+@keyframes starPop {
+  0% { transform: scale(0); opacity: 0; }
+  80% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+/* Canvas de Confeti */
+#confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 4000;
+}
+
+/* Personalización: Avatares y Skins */
+.customize-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.avatar-card,
+.skin-card {
+  position: relative;
+  border-radius: 14px;
+  padding: 12px 8px;
+  text-align: center;
+  border: 2px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.55);
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.avatar-card:hover:not(:disabled),
+.skin-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.avatar-card.equipped,
+.skin-card.equipped {
+  border-color: #4ADE80;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.35);
+}
+
+.avatar-card.locked,
+.skin-card.locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.avatar-emoji {
+  font-size: 2.1rem;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.skin-swatch {
+  height: 36px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+/* ============================================================================
+ * SKIN 2: ARCADE POP (Estilo juegos móviles populares: 3D vibrante y divertido)
+ * ============================================================================ */
+
+.student-app.skin-arcade {
+  background: linear-gradient(180deg, #4C1D95 0%, #6D28D9 45%, #2563EB 100%);
+  color: #FFFFFF;
+}
+
+.student-app.skin-arcade .student-topbar,
+.student-app.skin-arcade .student-lobby-card,
+.student-app.skin-arcade .question-card,
+.student-app.skin-arcade .summary-card {
+  background: linear-gradient(180deg, #312E81 0%, #1E1B4B 100%);
+  border: 3px solid #A78BFA;
+  box-shadow: 0 8px 0 rgba(17, 24, 39, 0.45);
+}
+
+.student-app.skin-arcade .hud-pill {
+  background: #3730A3;
+  border: 2px solid #FACC15;
+  box-shadow: 0 4px 0 #1E1B4B;
+}
+
+.student-app.skin-arcade .option-btn,
+.student-app.skin-arcade .chip-token,
+.student-app.skin-arcade .match-item {
+  background: #4338CA;
+  border: 2px solid #818CF8;
+  box-shadow: 0 4px 0 #1E1B4B;
+}
+
+.student-app.skin-arcade .option-btn:active:not(:disabled),
+.student-app.skin-arcade .btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #1E1B4B;
+}
+
+.student-app.skin-arcade .option-btn.selected {
+  background: #0EA5E9;
+  border-color: #FEF08A;
+  color: #FFFFFF;
+}
+
+.student-app.skin-arcade .btn-accent,
+.student-app.skin-arcade .btn-success {
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  border-radius: 14px;
+}
+
+.student-app.skin-arcade .game-progress-fill {
+  background: linear-gradient(90deg, #FACC15, #F97316, #EC4899);
+}
+
+/* ============================================================================
+ * SKIN 3: NEÓN CYBER (Futurista oscuro con bordes neón cian y fucsia)
+ * ============================================================================ */
+
+.student-app.skin-neon {
+  background: radial-gradient(circle at top, #18102E 0%, #070712 75%);
+  color: #F0F9FF;
+}
+
+.student-app.skin-neon .student-topbar,
+.student-app.skin-neon .student-lobby-card,
+.student-app.skin-neon .question-card,
+.student-app.skin-neon .summary-card {
+  background: rgba(12, 14, 32, 0.92);
+  border: 2px solid #22D3EE;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+}
+
+.student-app.skin-neon .hud-pill {
+  background: rgba(15, 10, 35, 0.95);
+  border: 1.5px solid #E879F9;
+  box-shadow: 0 0 12px rgba(232, 121, 249, 0.28);
+}
+
+.student-app.skin-neon .option-btn,
+.student-app.skin-neon .chip-token,
+.student-app.skin-neon .match-item {
+  background: rgba(17, 24, 39, 0.88);
+  border: 2px solid #38BDF8;
+}
+
+.student-app.skin-neon .option-btn.selected {
+  border-color: #E879F9;
+  background: rgba(232, 121, 249, 0.2);
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.35);
+}
+
+.student-app.skin-neon .game-progress-fill {
+  background: linear-gradient(90deg, #22D3EE, #E879F9);
+}
+
+/* ============================================================================
+ * SKIN 4: BOSQUE MÁGICO (Aventura RPG esmeralda y dorada)
+ * ============================================================================ */
+
+.student-app.skin-forest {
+  background: linear-gradient(180deg, #064E3B 0%, #065F46 48%, #022C22 100%);
+  color: #ECFDF5;
+}
+
+.student-app.skin-forest .student-topbar,
+.student-app.skin-forest .student-lobby-card,
+.student-app.skin-forest .question-card,
+.student-app.skin-forest .summary-card {
+  background: rgba(6, 78, 59, 0.92);
+  border: 2px solid #34D399;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.student-app.skin-forest .hud-pill {
+  background: rgba(2, 44, 34, 0.85);
+  border: 1.5px solid #FBBF24;
+}
+
+.student-app.skin-forest .option-btn,
+.student-app.skin-forest .chip-token,
+.student-app.skin-forest .match-item {
+  background: rgba(2, 44, 34, 0.72);
+  border: 2px solid rgba(52, 211, 153, 0.45);
+}
+
+.student-app.skin-forest .option-btn.selected {
+  border-color: #FBBF24;
+  background: rgba(251, 191, 36, 0.22);
+}
+
+.student-app.skin-forest .game-progress-fill {
+  background: linear-gradient(90deg, #34D399, #FBBF24);
+}
+
+/* Ajuste de Skin Inclusiva para tarjetas de premios y personalización */
+.student-app.skin-inclusive .reward-banner-bar,
+.student-app.skin-inclusive .avatar-card,
+.student-app.skin-inclusive .skin-card {
+  background: #FFFDF8 !important;
+  color: #1E242B !important;
+  border-color: #B8B0A0 !important;
+}
+
+.student-app.skin-inclusive .decimas-unlocked-box {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+  border-color: #D97706 !important;
+}
+
+/* ============================================================================
+ * MODO CONCENTRACIÓN (Anti-copia y marca de agua sutil con correo)
+ * ============================================================================ */
+
+.question-card.exam-protected {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.exam-watermark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-22deg);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.065;
+  text-align: center;
+  white-space: nowrap;
+  z-index: 0;
+}
+
+.question-card.exam-protected > *:not(.exam-watermark) {
+  position: relative;
+  z-index: 1;
+}
+
+.focus-banner {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #FEF3C7;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.student-app.skin-inclusive .focus-banner {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+  border-color: #D97706 !important;
+}
+
+/* ============================================================================
+ * SKINS EXTRA DESBLOQUEABLES (Atardecer, Océano, Reino Dorado) Y MARCOS AVATAR
+ * ============================================================================ */
+
+/* Marcos de avatar */
+.student-avatar-btn.frame-emerald {
+  border: 3px solid #34D399;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.7);
+}
+.student-avatar-btn.frame-fire {
+  border: 3px solid #FB923C;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.85);
+}
+.student-avatar-btn.frame-cyber {
+  border: 3px solid #22D3EE;
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.85);
+}
+.student-avatar-btn.frame-rainbow {
+  border: 3px solid transparent;
+  background-image: linear-gradient(#1E293B, #1E293B), linear-gradient(135deg, #FACC15, #EC4899, #38BDF8, #4ADE80);
+  background-origin: border-box;
+  background-clip: content-box, border-box;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
+}
+
+/* Skin 5: Atardecer Tropical */
+.student-app.skin-sunset {
+  background: linear-gradient(180deg, #7C2D12 0%, #BE185D 55%, #4C1D95 100%);
+  color: #FFF7ED;
+}
+.student-app.skin-sunset .student-topbar,
+.student-app.skin-sunset .student-lobby-card,
+.student-app.skin-sunset .question-card,
+.student-app.skin-sunset .summary-card {
+  background: rgba(67, 20, 7, 0.88);
+  border: 2px solid #FB923C;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+.student-app.skin-sunset .hud-pill {
+  background: rgba(124, 45, 18, 0.9);
+  border: 1.5px solid #FDBA74;
+}
+.student-app.skin-sunset .option-btn,
+.student-app.skin-sunset .chip-token,
+.student-app.skin-sunset .match-item {
+  background: rgba(88, 28, 135, 0.55);
+  border: 2px solid rgba(251, 146, 60, 0.55);
+}
+.student-app.skin-sunset .game-progress-fill {
+  background: linear-gradient(90deg, #FDE047, #FB923C, #F472B6);
+}
+
+/* Skin 6: Océano Profundo */
+.student-app.skin-ocean {
+  background: linear-gradient(180deg, #083344 0%, #0E7490 52%, #082F49 100%);
+  color: #ECFEFF;
+}
+.student-app.skin-ocean .student-topbar,
+.student-app.skin-ocean .student-lobby-card,
+.student-app.skin-ocean .question-card,
+.student-app.skin-ocean .summary-card {
+  background: rgba(8, 47, 73, 0.9);
+  border: 2px solid #22D3EE;
+}
+.student-app.skin-ocean .hud-pill {
+  background: rgba(14, 116, 144, 0.7);
+  border: 1.5px solid #67E8F9;
+}
+.student-app.skin-ocean .option-btn,
+.student-app.skin-ocean .chip-token,
+.student-app.skin-ocean .match-item {
+  background: rgba(8, 51, 68, 0.78);
+  border: 2px solid rgba(34, 211, 238, 0.5);
+}
+.student-app.skin-ocean .game-progress-fill {
+  background: linear-gradient(90deg, #22D3EE, #2DD4BF);
+}
+
+/* Skin 7: Reino Dorado */
+.student-app.skin-royal {
+  background: radial-gradient(circle at top, #292524 0%, #0C0A09 75%);
+  color: #FEFCE8;
+}
+.student-app.skin-royal .student-topbar,
+.student-app.skin-royal .student-lobby-card,
+.student-app.skin-royal .question-card,
+.student-app.skin-royal .summary-card {
+  background: rgba(28, 25, 23, 0.94);
+  border: 2px solid #EAB308;
+  box-shadow: 0 0 20px rgba(234, 179, 8, 0.22);
+}
+.student-app.skin-royal .hud-pill {
+  background: rgba(41, 37, 36, 0.95);
+  border: 1.5px solid #FACC15;
+}
+.student-app.skin-royal .option-btn,
+.student-app.skin-royal .chip-token,
+.student-app.skin-royal .match-item {
+  background: rgba(28, 25, 23, 0.85);
+  border: 2px solid rgba(250, 204, 21, 0.45);
+}
+.student-app.skin-royal .game-progress-fill {
+  background: linear-gradient(90deg, #F59E0B, #FEF08A);
+}
+
+.next-unlock-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px dashed rgba(250, 204, 21, 0.55);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+}
+
+.student-app.skin-inclusive .next-unlock-card {
+  background: #FFFDF8 !important;
+  color: #1E242B !important;
+  border-color: #B8B0A0 !important;
+}

@@ -529,6 +529,25 @@ window.TeacherModule = (function () {
             </div>
           </div>
 
+          <div class="form-group" style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:14px;">
+            <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">
+              <input id="cfgOfreceDecimas" type="checkbox" />
+              <span>Ofrecer décimas por logro máximo (100% del puntaje)</span>
+            </label>
+            <span class="form-hint">Si activa esta opción, los estudiantes que obtengan el 100% y la Medalla de Oro desbloquearán estas décimas y quedarán registradas en su Panel de Monitoreo.</span>
+            <div id="cfgDecimasWrap" class="hidden" style="margin-top:12px;max-width:260px;">
+              <label class="form-label" for="cfgValorDecimas">Valor en décimas al 100%</label>
+              <input id="cfgValorDecimas" type="number" min="0.1" max="2.0" step="0.1" value="0.2" class="form-control" />
+              <span class="form-hint">Ejemplo: 0.2, 0.3 o 0.5 décimas.</span>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+            <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">
+              <input id="cfgModoConcentracion" type="checkbox" checked />
+              <span>Activar modo concentración (cerrar y reiniciar a 0 si sale de la aplicación)</span>
+            </label>
+            <span class="form-hint">Si el estudiante cambia de pestaña o abre otra app (WhatsApp, navegador, IA), el cuestionario se cierra, vuelve a 0 y queda registrado.</span>
+          </div>
+
           <div style="display:flex;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap;">
             <button id="btnBackStep1" type="button" class="btn btn-outline">← Volver al Paso 1</button>
             <button type="submit" class="btn btn-accent btn-lg">Generar borrador de ítems</button>
@@ -542,6 +561,13 @@ window.TeacherModule = (function () {
       renderWizard();
     });
 
+    const chkDecimas = document.getElementById('cfgOfreceDecimas');
+    if (chkDecimas) {
+      chkDecimas.addEventListener('change', function () {
+        document.getElementById('cfgDecimasWrap').classList.toggle('hidden', !chkDecimas.checked);
+      });
+    }
+
     document.getElementById('evalConfigForm').addEventListener('submit', async function (ev) {
       ev.preventDefault();
       const tiposItem = Array.from(document.querySelectorAll('input[name="tiposItem"]:checked')).map(function (el) { return el.value; });
@@ -549,6 +575,10 @@ window.TeacherModule = (function () {
         window.API.toast('Seleccione al menos un tipo de ítem.', 'warning');
         return;
       }
+
+      const ofreceDecimas = Boolean(document.getElementById('cfgOfreceDecimas').checked);
+      const valorDecimas = ofreceDecimas ? (parseFloat(document.getElementById('cfgValorDecimas').value) || 0.2) : 0;
+      const modoConcentracion = Boolean(document.getElementById('cfgModoConcentracion').checked);
 
       try {
         const res = await window.API.post('generate_evaluation_ai', {
@@ -559,6 +589,9 @@ window.TeacherModule = (function () {
           cantidadPreguntas: parseInt(document.getElementById('cfgCantidad').value, 10) || 8,
           puntosAcierto: parseInt(document.getElementById('cfgPuntosAcierto').value, 10) || 10,
           penalizacionError: parseInt(document.getElementById('cfgPenalizacion').value, 10) || 2,
+          ofreceDecimas: ofreceDecimas,
+          valorDecimas: valorDecimas,
+          modoConcentracion: modoConcentracion,
           tiposItem: tiposItem,
           textoGuia: state.extractedText
         }, { loadingText: 'Generando ítems y retroalimentaciones desde su guía...' });
@@ -588,6 +621,7 @@ window.TeacherModule = (function () {
     const preguntas = d.mazo.preguntas || [];
     const val = d.validacion || { erroresCriticos: [], advertencias: [] };
     const pendingFeedbackReviews = countPendingFeedbackReviews_(preguntas);
+    const incentivo = d.mazo.config_incentivo || { ofrece_decimas: false, valor_decimas: 0.2 };
 
     body.innerHTML = `
       <div class="card" style="margin-bottom:18px;">
@@ -597,6 +631,7 @@ window.TeacherModule = (function () {
               <span class="badge ${d.estado === 'PUBLICADA' ? 'badge-success' : 'badge-warning'}">${esc(d.estado)}</span>
               <span class="badge badge-neutral">Versión ${d.version}</span>
               <span class="badge badge-info">${esc(d.curso)} · ${esc(d.asignatura)}</span>
+              ${incentivo.ofrece_decimas ? `<span class="badge badge-warning">Décimas al 100%: +${incentivo.valor_decimas}</span>` : ''}
             </div>
             <h2 style="margin:0;color:var(--brand-primary);">${esc(d.titulo)}</h2>
             <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted);">
@@ -608,6 +643,22 @@ window.TeacherModule = (function () {
             <button id="btnSaveDraftLocal" type="button" class="btn btn-outline">Guardar borrador</button>
             <button id="btnPublishEval" type="button" class="btn btn-success btn-lg">Publicar al curso</button>
           </div>
+        </div>
+
+        <div style="margin-top:14px;padding:12px 14px;background:#F8FAFC;border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+            <input id="step3OfreceDecimas" type="checkbox" ${incentivo.ofrece_decimas ? 'checked' : ''} />
+            <span>Ofrecer décimas por logro del 100%</span>
+          </label>
+          <div id="step3ValorDecimasWrap" class="${incentivo.ofrece_decimas ? '' : 'hidden'}" style="display:flex;align-items:center;gap:8px;">
+            <label for="step3ValorDecimas" style="font-size:0.86rem;font-weight:600;">Valor:</label>
+            <input id="step3ValorDecimas" type="number" min="0.1" max="2.0" step="0.1" value="${incentivo.valor_decimas || 0.2}" class="form-control" style="width:90px;padding:5px 8px;" />
+            <span style="font-size:0.84rem;color:var(--text-muted);">décimas</span>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;margin-left:auto;">
+            <input id="step3ModoConcentracion" type="checkbox" ${incentivo.modo_concentracion !== false ? 'checked' : ''} />
+            <span>Modo concentración (reiniciar a 0 si sale de la app)</span>
+          </label>
         </div>
 
         ${val.erroresCriticos && val.erroresCriticos.length ? `
@@ -812,6 +863,22 @@ window.TeacherModule = (function () {
     document.getElementById('btnPublishEval').addEventListener('click', pubFn);
     document.getElementById('btnPublishBottom').addEventListener('click', pubFn);
 
+    const s3Chk = document.getElementById('step3OfreceDecimas');
+    const s3Val = document.getElementById('step3ValorDecimas');
+    const s3Conc = document.getElementById('step3ModoConcentracion');
+    if (s3Chk && s3Val) {
+      const syncIncentivo = function () {
+        if (!state.draft.mazo.config_incentivo) state.draft.mazo.config_incentivo = {};
+        state.draft.mazo.config_incentivo.ofrece_decimas = s3Chk.checked;
+        state.draft.mazo.config_incentivo.valor_decimas = s3Chk.checked ? (parseFloat(s3Val.value) || 0.2) : 0;
+        if (s3Conc) state.draft.mazo.config_incentivo.modo_concentracion = s3Conc.checked;
+        document.getElementById('step3ValorDecimasWrap').classList.toggle('hidden', !s3Chk.checked);
+      };
+      s3Chk.addEventListener('change', syncIncentivo);
+      s3Val.addEventListener('input', syncIncentivo);
+      if (s3Conc) s3Conc.addEventListener('change', syncIncentivo);
+    }
+
     document.getElementById('btnNewWizard').addEventListener('click', function () {
       state.draft = null;
       state.extractedText = '';
@@ -997,6 +1064,7 @@ window.TeacherModule = (function () {
 
     try {
       const action = targetStatus === 'PUBLICADA' ? 'publish_evaluation' : 'save_evaluation';
+      const inc = (d.mazo && d.mazo.config_incentivo) || { ofrece_decimas: false, valor_decimas: 0 };
       const res = await window.API.post(action, {
         correoDocente: state.session.correo,
         eval_id: d.eval_id,
@@ -1006,6 +1074,9 @@ window.TeacherModule = (function () {
         estado: targetStatus,
         puntos_acierto: d.puntos_acierto,
         penalizacion_error: d.penalizacion_error,
+        ofrece_decimas: Boolean(inc.ofrece_decimas),
+        valor_decimas: Number(inc.valor_decimas) || 0,
+        modo_concentracion: inc.modo_concentracion !== false,
         mazo: d.mazo
       }, { loadingText: targetStatus === 'PUBLICADA' ? 'Publicando evaluación al curso...' : 'Guardando borrador...' });
 
@@ -1268,21 +1339,27 @@ window.TeacherModule = (function () {
                   <th>Accesos</th>
                   <th>Intentos</th>
                   <th>Completadas / Incompletas</th>
-                  <th>Mejor puntaje</th>
-                  <th>Promedio</th>
+                  <th>Mejor puntaje / Logro</th>
+                  <th>Reconocimientos</th>
+                  <th>Décimas obtenidas</th>
                   <th>Informe</th>
                 </tr>
               </thead>
               <tbody>
                 ${data.estudiantes.map(function (st, idx) {
+                  const premiosTxt = [];
+                  if (st.medallas_oro > 0) premiosTxt.push('🥇 ' + st.medallas_oro + ' Oro');
+                  if (st.medallas_plata > 0) premiosTxt.push('🥈 ' + st.medallas_plata + ' Plata');
+                  if (st.estrellas > 0) premiosTxt.push('⭐ ' + st.estrellas);
                   return `
                     <tr>
                       <td><strong>${esc(st.nombre)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(st.correo)}</div></td>
                       <td>${st.accesos}</td>
                       <td>${st.intentos}</td>
                       <td><span class="badge badge-success">${st.completadas}</span> / <span class="badge badge-warning">${st.incompletas}</span></td>
-                      <td><strong>${st.puntaje_maximo} pts</strong></td>
-                      <td>${st.puntaje_promedio} pts</td>
+                      <td><strong>${st.puntaje_maximo} pts</strong> <span class="badge badge-info">${st.mejor_porcentaje || 0}%</span></td>
+                      <td style="font-size:0.84rem;">${premiosTxt.length ? premiosTxt.join(' · ') : 'En progreso'}</td>
+                      <td>${st.decimas_obtenidas > 0 ? `<span class="badge badge-warning">+${st.decimas_obtenidas} déc.</span>` : '0'}</td>
                       <td><button type="button" class="btn btn-outline btn-sm btn-print-student" data-idx="${idx}">Imprimir informe individual</button></td>
                     </tr>
                   `;
@@ -1331,8 +1408,9 @@ window.TeacherModule = (function () {
             <th>Intentos realizados</th>
             <th>Completadas</th>
             <th>Incompletas</th>
-            <th>Mejor puntaje</th>
-            <th>Puntaje promedio</th>
+            <th>Mejor puntaje (% logro)</th>
+            <th>Reconocimientos</th>
+            <th>Décimas obtenidas</th>
           </tr>
         </thead>
         <tbody>
@@ -1340,8 +1418,9 @@ window.TeacherModule = (function () {
             <td>${st.intentos}</td>
             <td>${st.completadas}</td>
             <td>${st.incompletas}</td>
-            <td><strong>${st.puntaje_maximo} pts</strong></td>
-            <td>${st.puntaje_promedio} pts</td>
+            <td><strong>${st.puntaje_maximo} pts (${st.mejor_porcentaje || 0}%)</strong></td>
+            <td>Oro: ${st.medallas_oro || 0} · Plata: ${st.medallas_plata || 0} · Estrellas: ${st.estrellas || 0}</td>
+            <td><strong>+${st.decimas_obtenidas || 0} décimas</strong></td>
           </tr>
         </tbody>
       </table>
