@@ -542,6 +542,12 @@ window.TeacherModule = (function () {
             </div>
             <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
             <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">
+              <input id="cfgModoMatematico" type="checkbox" ${isStemSubject_(defaultAsig) ? 'checked' : ''} />
+              <span>Activar notación matemática (fracciones, raíces, potencias) y figuras geométricas visuales</span>
+            </label>
+            <span class="form-hint">Ideal para Matemática, Geometría, Física y Química (1° Básico a 4° Medio). Genera fórmulas reales y gráficos vectoriales SVG automáticamente.</span>
+            <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+            <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">
               <input id="cfgModoConcentracion" type="checkbox" checked />
               <span>Activar modo concentración (cerrar y reiniciar a 0 si sale de la aplicación)</span>
             </label>
@@ -568,6 +574,14 @@ window.TeacherModule = (function () {
       });
     }
 
+    const selAsig = document.getElementById('cfgAsignatura');
+    const chkMath = document.getElementById('cfgModoMatematico');
+    if (selAsig && chkMath) {
+      selAsig.addEventListener('change', function () {
+        chkMath.checked = isStemSubject_(selAsig.value);
+      });
+    }
+
     document.getElementById('evalConfigForm').addEventListener('submit', async function (ev) {
       ev.preventDefault();
       const tiposItem = Array.from(document.querySelectorAll('input[name="tiposItem"]:checked')).map(function (el) { return el.value; });
@@ -579,6 +593,7 @@ window.TeacherModule = (function () {
       const ofreceDecimas = Boolean(document.getElementById('cfgOfreceDecimas').checked);
       const valorDecimas = ofreceDecimas ? (parseFloat(document.getElementById('cfgValorDecimas').value) || 0.2) : 0;
       const modoConcentracion = Boolean(document.getElementById('cfgModoConcentracion').checked);
+      const modoMatematico = Boolean(document.getElementById('cfgModoMatematico').checked);
 
       try {
         const res = await window.API.post('generate_evaluation_ai', {
@@ -592,6 +607,7 @@ window.TeacherModule = (function () {
           ofreceDecimas: ofreceDecimas,
           valorDecimas: valorDecimas,
           modoConcentracion: modoConcentracion,
+          modoMatematico: modoMatematico,
           tiposItem: tiposItem,
           textoGuia: state.extractedText
         }, { loadingText: 'Generando ítems y retroalimentaciones desde su guía...' });
@@ -702,6 +718,12 @@ window.TeacherModule = (function () {
     `;
 
     bindWizardStep3Events();
+    window.API.renderMath(body);
+  }
+
+  function isStemSubject_(asig) {
+    const s = String(asig || '').toLowerCase();
+    return s.indexOf('matem') !== -1 || s.indexOf('geometr') !== -1 || s.indexOf('físic') !== -1 || s.indexOf('fisic') !== -1 || s.indexOf('químic') !== -1 || s.indexOf('quimic') !== -1;
   }
 
   function renderReadonlyItemCard_(q, idx) {
@@ -724,6 +746,7 @@ window.TeacherModule = (function () {
         </div>
 
         <p style="font-weight:700;font-size:1rem;margin:0 0 10px;">${esc(q.enunciado)}</p>
+        ${window.API.renderFigureHtml(q)}
         ${q.referencia_guia ? `<p style="font-size:0.84rem;color:var(--text-muted);margin:0 0 12px;"><strong>Referencia guía:</strong> ${esc(q.referencia_guia)}</p>` : ''}
 
         ${q.tipo === 'relacionar' ? `
@@ -783,9 +806,34 @@ window.TeacherModule = (function () {
           <button type="button" class="btn btn-primary btn-sm btn-done-edit" data-qid="${esc(q.q_id)}">Finalizar edición</button>
         </div>
 
+        <div class="math-toolbar">
+          <span style="font-size:0.78rem;font-weight:700;color:#1E3A5F;">Insertar símbolo:</span>
+          <button type="button" class="math-toolbar-btn" data-insert="$\\frac{a}{b}$">Fracción a/b</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$\\sqrt{x}$">Raíz √</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$x^2$">Potencia x²</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$90^\\circ$">Grados °</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$\\pi$">π</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$\\angle ABC$">Ángulo ∠</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$\\pm$">±</button>
+          <button type="button" class="math-toolbar-btn" data-insert="$\\leq$">≤</button>
+        </div>
+
         <div class="form-group">
           <label class="form-label">Enunciado del ítem</label>
           <textarea class="form-textarea edit-q-enunciado" data-qid="${esc(q.q_id)}" style="min-height:70px;">${esc(q.enunciado)}</textarea>
+        </div>
+
+        <div class="form-group" style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <label class="form-label">Figura geométrica o imagen de apoyo (opcional)</label>
+          ${window.API.renderFigureHtml(q) || '<p style="margin:0 0 8px;font-size:0.84rem;color:var(--text-muted);">Este ítem no tiene figura adjunta.</p>'}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              Subir imagen propia (GeoGebra / guía)
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden input-upload-fig" data-qid="${esc(q.q_id)}" />
+            </label>
+            ${(q.figura_svg || q.figura_imagen) ? `<button type="button" class="btn btn-danger btn-sm btn-clear-fig" data-qid="${esc(q.q_id)}">Quitar figura</button>` : ''}
+          </div>
+          <span class="form-hint">Se comprime automáticamente para cargar rápido en el celular del estudiante sin consumir IA.</span>
         </div>
 
         <div class="form-grid-2">
@@ -921,6 +969,55 @@ window.TeacherModule = (function () {
       return (state.draft.mazo.preguntas || []).find(function (q) { return q.q_id === qId; });
     };
 
+    // Rastrear último campo enfocado para la barra de símbolos matemáticos (1 clic)
+    let lastFocusedField = document.querySelector('.edit-q-enunciado');
+    document.querySelectorAll('.review-item-card input[type="text"], .review-item-card textarea').forEach(function (field) {
+      field.addEventListener('focus', function () { lastFocusedField = field; });
+    });
+
+    document.querySelectorAll('.math-toolbar-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const snippet = btn.getAttribute('data-insert') || '';
+        const target = lastFocusedField || document.querySelector('.edit-q-enunciado');
+        if (!target) return;
+        const start = target.selectionStart || target.value.length;
+        const end = target.selectionEnd || target.value.length;
+        target.value = target.value.slice(0, start) + snippet + target.value.slice(end);
+        target.focus();
+        target.setSelectionRange(start + snippet.length, start + snippet.length);
+        target.dispatchEvent(new Event('input'));
+      });
+    });
+
+    // Subir imagen propia (GeoGebra / recorte) o quitar figura
+    document.querySelectorAll('.input-upload-fig').forEach(function (inp) {
+      inp.addEventListener('change', async function () {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        const q = findQ(inp.getAttribute('data-qid'));
+        if (!q) return;
+        try {
+          const dataUrl = await window.API.compressImageFile(file, 540);
+          q.figura_imagen = dataUrl;
+          q.figura_svg = '';
+          window.API.toast('Imagen adjuntada al ítem correctamente.', 'success');
+          renderWizardStep3();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
+
+    document.querySelectorAll('.btn-clear-fig').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const q = findQ(btn.getAttribute('data-qid'));
+        if (!q) return;
+        q.figura_svg = '';
+        q.figura_imagen = '';
+        renderWizardStep3();
+      });
+    });
+
     document.querySelectorAll('.edit-q-enunciado').forEach(function (el) {
       el.addEventListener('input', function () {
         const q = findQ(el.getAttribute('data-qid'));
@@ -1033,12 +1130,14 @@ window.TeacherModule = (function () {
     });
 
     try {
+      const inc = (state.draft.mazo && state.draft.mazo.config_incentivo) || {};
       const res = await window.API.post('regenerate_single_question_ai', {
         correoDocente: state.session.correo,
         curso: state.draft.curso,
         asignatura: state.draft.asignatura,
         tipo: current.tipo,
         q_id: qId,
+        modoMatematico: Boolean(inc.modo_matematico || isStemSubject_(state.draft.asignatura)),
         textoGuia: state.extractedText,
         enunciadosExistentes: enunciadosExistentes,
         opcionesExistentes: opcionesExistentes

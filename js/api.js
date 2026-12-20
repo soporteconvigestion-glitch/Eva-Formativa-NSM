@@ -137,6 +137,72 @@ window.API = (function () {
     }, 120);
   }
 
+  function renderMath(el) {
+    if (!el || typeof window.renderMathInElement !== 'function') return;
+    try {
+      window.renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true }
+        ],
+        throwOnError: false
+      });
+    } catch (e) {
+      // Ignorar errores de parseo en texto libre
+    }
+  }
+
+  function sanitizeSvg(raw) {
+    const str = String(raw || '').trim();
+    if (!str || str.toLowerCase().indexOf('<svg') === -1) return '';
+    return str
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(['"])[\s\S]*?\1/gi, '')
+      .replace(/javascript:/gi, '')
+      .trim();
+  }
+
+  function renderFigureHtml(q) {
+    if (!q) return '';
+    if (q.figura_imagen && String(q.figura_imagen).startsWith('data:image/')) {
+      return '<div class="figure-stage"><img src="' + escapeHtml(q.figura_imagen) + '" alt="Figura del ítem" /></div>';
+    }
+    const cleanSvg = sanitizeSvg(q.figura_svg || '');
+    if (cleanSvg) {
+      return '<div class="figure-stage">' + cleanSvg + '</div>';
+    }
+    return '';
+  }
+
+  function compressImageFile(file, maxWidth) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('No se pudo leer la imagen.')); };
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onerror = function () { reject(new Error('El archivo no es una imagen válida.')); };
+        img.onload = function () {
+          const targetW = Math.min(maxWidth || 540, img.width);
+          const scale = targetW / img.width;
+          const targetH = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   return {
     getBaseUrl: getBaseUrl,
     setOverrideUrl: setOverrideUrl,
@@ -149,6 +215,10 @@ window.API = (function () {
     formatDate: formatDate,
     openModal: openModal,
     closeModal: closeModal,
-    printHtml: printHtml
+    printHtml: printHtml,
+    renderMath: renderMath,
+    sanitizeSvg: sanitizeSvg,
+    renderFigureHtml: renderFigureHtml,
+    compressImageFile: compressImageFile
   };
 })();

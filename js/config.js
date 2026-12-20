@@ -32,6 +32,7 @@ window.APP_CONFIG = {
   CATALOGO_ASIGNATURAS: [
     'Lenguaje y Comunicación',
     'Matemática',
+    'Geometría',
     'Ciencias Naturales',
     'Historia, Geografía y Ciencias Sociales',
     'Inglés',

@@ -1004,6 +1004,7 @@ window.StudentModule = (function () {
         <div class="exam-watermark" aria-hidden="true">${esc(state.session.correo)} · ${esc(state.session.curso || '')}</div>
         <span class="question-type-badge">${esc(typeLabel)}</span>
         ${q.tipo === 'completar' ? renderCompletarStemHtml_(q, g) : `<h3 class="question-stem">${esc(q.enunciado)}</h3>`}
+        ${window.API.renderFigureHtml(q)}
         <p class="question-instruction">${esc(instruction)}</p>
 
         <div id="questionInteractiveArea">
@@ -1025,6 +1026,7 @@ window.StudentModule = (function () {
     `;
 
     bindPlayEvents();
+    window.API.renderMath(main);
   }
 
   function renderCompletarStemHtml_(q, g) {

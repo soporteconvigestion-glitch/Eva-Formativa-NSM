@@ -451,3 +451,59 @@ table.data-table th {
 table.data-table tbody tr:hover {
   background: #F8FAFC;
 }
+
+/* Figuras geométricas SVG e imágenes de apoyo (Docente y Estudiante) */
+.figure-stage {
+  background: #FFFFFF;
+  border: 2px solid #CBD5E1;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.figure-stage svg {
+  max-width: 100%;
+  max-height: 240px;
+  height: auto;
+  display: block;
+}
+
+.figure-stage img {
+  max-width: 100%;
+  max-height: 260px;
+  height: auto;
+  border-radius: 6px;
+  display: block;
+}
+
+/* Barra rápida de símbolos matemáticos en el editor docente */
+.math-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+
+.math-toolbar-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #93C5FD;
+  background: #FFFFFF;
+  color: #1E3A5F;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.math-toolbar-btn:hover {
+  background: #1E3A5F;
+  color: #FFFFFF;
+}
