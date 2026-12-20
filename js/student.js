@@ -203,6 +203,8 @@ window.StudentModule = (function () {
       decimas_totales: 0
     },
     selectedSubject: 'TODAS',
+    lobbyDisplayMode: localStorage.getItem('efg_lobby_mode') || 'map', // 'map' | 'list'
+    selectedMapEvalId: null,
     evaluations: [],
     view: 'lobby', // 'lobby' | 'play' | 'summary' | 'customize' | 'focus_reset'
     game: null,
@@ -668,12 +670,18 @@ window.StudentModule = (function () {
         </div>
       ` : ''}
 
-      <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div>
-          <h2 style="margin:0;font-size:1.25rem;">Tus desafíos activos</h2>
-          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.84;">Gana medallas, estrellas y desbloquea nuevos skins y avatares.</p>
+          <h2 style="margin:0;font-size:1.25rem;">Mapa de tus desafíos</h2>
+          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.84;">Avanza por el camino, gana medallas y desbloquea premios.</p>
         </div>
-        <button id="btnRefreshStudent" type="button" class="btn btn-outline btn-sm">Actualizar</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="view-mode-switch" role="tablist">
+            <button type="button" class="view-mode-btn ${state.lobbyDisplayMode === 'map' ? 'active' : ''}" data-lmode="map">🗺️ Mapa</button>
+            <button type="button" class="view-mode-btn ${state.lobbyDisplayMode === 'list' ? 'active' : ''}" data-lmode="list">📋 Lista</button>
+          </div>
+          <button id="btnRefreshStudent" type="button" class="btn btn-outline btn-sm">↻</button>
+        </div>
       </div>
 
       <div class="chip-filter-bar">
@@ -687,45 +695,30 @@ window.StudentModule = (function () {
           <h3 style="margin-bottom:6px;">Aún no hay evaluaciones publicadas</h3>
           <p style="font-size:0.9rem;opacity:0.82;margin:0;">Cuando tus docentes publiquen una guía para <strong>${esc(state.session.curso)}</strong>, aparecerá aquí automáticamente.</p>
         </div>
-      ` : filtered.map(function (ev) {
-        const p = ev.progreso || { intentos: 0, mejor_puntaje: 0, mejor_porcentaje: 0, medalla: 'NINGUNA', estrellas: 0, ultimo_estado: 'PENDIENTE' };
-        const medalChip = p.medalla === 'ORO'
-          ? '<span class="badge badge-warning">🥇 Medalla de Oro (100%)</span>'
-          : (p.medalla === 'PLATA'
-            ? '<span class="badge badge-info">🥈 Medalla de Plata (' + p.mejor_porcentaje + '%)</span>'
-            : (p.intentos > 0 ? '<span class="badge badge-neutral">' + p.mejor_porcentaje + '% logro</span>' : '<span class="badge badge-info">Nueva</span>'));
-
-        return `
-          <article class="student-lobby-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <span class="badge badge-neutral">${esc(ev.asignatura)}</span>
-              ${medalChip}
-            </div>
-            <h3>${esc(ev.titulo)}</h3>
-            ${ev.ofrece_decimas ? `
-              <div style="margin-bottom:10px;">
-                <span class="decimas-tag">🏆 Premio: +${ev.valor_decimas} décimas al lograr 100%</span>
-              </div>
-            ` : ''}
-            <div class="student-meta-row">
-              <span>${ev.total_preguntas} ítems</span>
-              <span>+${ev.puntos_acierto} / -${ev.penalizacion_error} pts</span>
-              <span>Intentos: <strong>${p.intentos}</strong></span>
-              <span>Mejor: <strong>${p.mejor_puntaje}/${ev.puntaje_maximo_posible} pts</strong></span>
-            </div>
-            <button type="button" class="btn btn-accent btn-block btn-play-eval" data-eval-id="${esc(ev.eval_id)}">
-              ${p.intentos > 0 ? 'Volver a intentar' : 'Comenzar desafío'}
-            </button>
-          </article>
-        `;
-      }).join('')}
+      ` : (state.lobbyDisplayMode === 'map'
+        ? renderAdventureMapHtml_(filtered)
+        : renderEvaluationsListHtml_(filtered))}
     `;
 
     document.getElementById('btnRefreshStudent').addEventListener('click', loadStudentData);
     document.getElementById('btnGoCustomize').addEventListener('click', renderCustomize);
+    main.querySelectorAll('.view-mode-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.lobbyDisplayMode = btn.getAttribute('data-lmode');
+        localStorage.setItem('efg_lobby_mode', state.lobbyDisplayMode);
+        renderLobby();
+      });
+    });
     main.querySelectorAll('.chip-filter').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.selectedSubject = btn.getAttribute('data-asig');
+        state.selectedMapEvalId = null;
+        renderLobby();
+      });
+    });
+    main.querySelectorAll('.map-station').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.selectedMapEvalId = btn.getAttribute('data-eval-id');
         renderLobby();
       });
     });
@@ -734,6 +727,141 @@ window.StudentModule = (function () {
         startEvaluation(btn.getAttribute('data-eval-id'));
       });
     });
+  }
+
+  function renderEvaluationsListHtml_(list) {
+    const esc = window.API.escapeHtml;
+    return list.map(function (ev) {
+      return renderSingleEvalCardHtml_(ev, esc);
+    }).join('');
+  }
+
+  function renderSingleEvalCardHtml_(ev, esc) {
+    const p = ev.progreso || { intentos: 0, mejor_puntaje: 0, mejor_porcentaje: 0, medalla: 'NINGUNA', estrellas: 0, ultimo_estado: 'PENDIENTE' };
+    const medalChip = p.medalla === 'ORO'
+      ? '<span class="badge badge-warning">🥇 Medalla de Oro (100%)</span>'
+      : (p.medalla === 'PLATA'
+        ? '<span class="badge badge-info">🥈 Medalla de Plata (' + p.mejor_porcentaje + '%)</span>'
+        : (p.intentos > 0 ? '<span class="badge badge-neutral">' + p.mejor_porcentaje + '% logro</span>' : '<span class="badge badge-info">Nueva</span>'));
+
+    return `
+      <article class="student-lobby-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-neutral">${esc(ev.asignatura)}</span>
+          ${medalChip}
+        </div>
+        <h3>${esc(ev.titulo)}</h3>
+        ${ev.ofrece_decimas ? `
+          <div style="margin-bottom:10px;">
+            <span class="decimas-tag">🏆 Premio: +${ev.valor_decimas} décimas al lograr 100%</span>
+          </div>
+        ` : ''}
+        <div class="student-meta-row">
+          <span>${ev.total_preguntas} ítems</span>
+          <span>+${ev.puntos_acierto} / -${ev.penalizacion_error} pts</span>
+          <span>Intentos: <strong>${p.intentos}</strong></span>
+          <span>Mejor: <strong>${p.mejor_puntaje}/${ev.puntaje_maximo_posible} pts</strong></span>
+        </div>
+        <button type="button" class="btn btn-accent btn-block btn-play-eval" data-eval-id="${esc(ev.eval_id)}">
+          ${p.intentos > 0 ? 'Volver a intentar' : 'Comenzar desafío'}
+        </button>
+      </article>
+    `;
+  }
+
+  function renderAdventureMapHtml_(list) {
+    const esc = window.API.escapeHtml;
+    const positions = ['pos-center', 'pos-left', 'pos-center', 'pos-right'];
+    const xCoords = { 'pos-left': 95, 'pos-center': 180, 'pos-right': 265 };
+
+    // Determinar en qué estación está parado el personaje del estudiante
+    let currentIdx = list.findIndex(function (ev) {
+      const p = ev.progreso || {};
+      return p.ultimo_estado !== 'COMPLETADA';
+    });
+    if (currentIdx === -1) currentIdx = list.length - 1;
+
+    const selectedEval = list.find(function (e) { return e.eval_id === state.selectedMapEvalId; }) || list[currentIdx];
+    const completedTotal = list.filter(function (ev) {
+      return ev.progreso && ev.progreso.ultimo_estado === 'COMPLETADA';
+    }).length;
+
+    // Construir ruta curva SVG conectando cada estación
+    const rowH = 118;
+    const totalH = Math.max(180, list.length * rowH + 60);
+    let pathD = '';
+    for (let i = 0; i < list.length; i++) {
+      const pos = positions[i % positions.length];
+      const cx = xCoords[pos];
+      const cy = 62 + i * rowH;
+      if (i === 0) {
+        pathD += 'M ' + cx + ' ' + cy;
+      } else {
+        const prevPos = positions[(i - 1) % positions.length];
+        const px = xCoords[prevPos];
+        const py = 62 + (i - 1) * rowH;
+        const midY = (py + cy) / 2;
+        pathD += ' C ' + px + ' ' + midY + ', ' + cx + ' ' + midY + ', ' + cx + ' ' + cy;
+      }
+    }
+
+    const strokeColor = isInclusive() ? '#94A3B8' : '#38BDF8';
+
+    return `
+      <div class="adventure-map">
+        <svg class="adventure-map-svg" viewBox="0 0 360 ${totalH}" preserveAspectRatio="none" aria-hidden="true">
+          <path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="10" stroke-linecap="round" stroke-dasharray="14 12" opacity="0.45"/>
+        </svg>
+
+        ${list.map(function (ev, idx) {
+          const p = ev.progreso || { intentos: 0, mejor_porcentaje: 0, medalla: 'NINGUNA', estrellas: 0, ultimo_estado: 'PENDIENTE' };
+          const posClass = positions[idx % positions.length];
+          const isHere = idx === currentIdx;
+          const isSelected = selectedEval && selectedEval.eval_id === ev.eval_id;
+
+          let statusClass = '';
+          let iconText = String(idx + 1);
+          if (p.medalla === 'ORO') {
+            statusClass = 'status-gold';
+            iconText = '🥇';
+          } else if (p.medalla === 'PLATA') {
+            statusClass = 'status-silver';
+            iconText = '🥈';
+          } else if (isHere) {
+            statusClass = 'status-current';
+            iconText = '▶';
+          } else if (p.intentos > 0) {
+            statusClass = 'status-progress';
+            iconText = '⭐';
+          }
+
+          const starsTxt = p.estrellas > 0 ? '⭐'.repeat(p.estrellas) : (ev.ofrece_decimas ? ('🏆 +' + ev.valor_decimas + ' déc.') : esc(ev.asignatura));
+
+          return `
+            <div class="map-node-row ${posClass}">
+              <button type="button" class="map-station" data-eval-id="${esc(ev.eval_id)}" aria-label="${esc(ev.titulo)}">
+                ${isHere ? `<span class="map-avatar-pin frame-${esc(state.activeFrame)}" title="Estás aquí">${esc(state.activeAvatar)}</span>` : ''}
+                <span class="map-node-circle ${statusClass}" style="${isSelected ? 'outline:3px solid #FACC15;outline-offset:3px;' : ''}">
+                  ${iconText}
+                </span>
+                <div class="map-node-label">
+                  <div>${esc(ev.titulo.length > 28 ? ev.titulo.slice(0, 26) + '…' : ev.titulo)}</div>
+                  <div class="map-node-sub">${starsTxt}</div>
+                </div>
+              </button>
+            </div>
+          `;
+        }).join('')}
+
+        <div class="map-goal-box">
+          <span class="badge ${completedTotal === list.length ? 'badge-success' : 'badge-info'}">
+            🏁 Avance del mapa: ${completedTotal} de ${list.length} completados
+          </span>
+        </div>
+      </div>
+
+      ${selectedEval ? renderSingleEvalCardHtml_(selectedEval, esc) : ''}
+    `;
   }
 
   /* ==========================================================================

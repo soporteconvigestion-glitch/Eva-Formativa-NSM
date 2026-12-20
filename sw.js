@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eval-formativa-v12';
+const CACHE_NAME = 'eval-formativa-v13';
 const APP_SHELL = [
   './',
   './index.html',
