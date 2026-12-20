@@ -65,9 +65,9 @@ window.TeacherModule = (function () {
         <div class="teacher-container">
           ${isOnboarded ? `
             <nav class="teacher-nav" role="tablist">
-              <button type="button" class="teacher-nav-btn ${state.activeTab === 'wizard' ? 'active' : ''}" data-tab="wizard">Subir Contenido</button>
-              <button type="button" class="teacher-nav-btn ${state.activeTab === 'list' ? 'active' : ''}" data-tab="list">Mis Evaluaciones</button>
-              <button type="button" class="teacher-nav-btn ${state.activeTab === 'monitoring' ? 'active' : ''}" data-tab="monitoring">Panel de Monitoreo</button>
+              <button type="button" class="teacher-nav-btn ${state.activeTab === 'wizard' ? 'active' : ''}" data-tab="wizard">📤 Subir Contenido</button>
+              <button type="button" class="teacher-nav-btn ${state.activeTab === 'list' ? 'active' : ''}" data-tab="list">📋 Mis Evaluaciones</button>
+              <button type="button" class="teacher-nav-btn ${state.activeTab === 'monitoring' ? 'active' : ''}" data-tab="monitoring">📊 Panel de Monitoreo</button>
             </nav>
           ` : ''}
 
@@ -672,10 +672,10 @@ window.TeacherModule = (function () {
               <em>Guardar borrador</em> guarda su avance en privado para continuar después; <em>Publicar al curso</em> la hace visible a sus estudiantes.
             </p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="btnPreviewPhone" type="button" class="btn btn-accent">📱 Vista previa en teléfono</button>
-            <button id="btnSaveDraftLocal" type="button" class="btn btn-outline">Guardar borrador</button>
-            <button id="btnPublishEval" type="button" class="btn btn-success btn-lg">Publicar al curso</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="btnPreviewPhone" type="button" class="btn-action-soft blue" style="padding:9px 14px;font-size:0.9rem;">📱 Vista previa</button>
+            <button id="btnSaveDraftLocal" type="button" class="btn-action-soft" style="padding:9px 14px;font-size:0.9rem;">💾 Guardar borrador</button>
+            <button id="btnPublishEval" type="button" class="btn btn-success">🚀 Publicar al curso</button>
           </div>
         </div>
 
@@ -1307,35 +1307,35 @@ window.TeacherModule = (function () {
 
     main.innerHTML = `
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
-          <div>
+        <div class="section-header-bar">
+          <div class="section-header-text">
             <h2 style="margin:0;color:var(--brand-primary);">Mis evaluaciones formativas</h2>
             <p style="margin:4px 0 0;font-size:0.84rem;color:var(--text-muted);">
               Las evaluaciones sin intentos de estudiantes pueden eliminarse definitivamente. Las que ya tienen avances registrados solo se archivan para proteger el historial.
             </p>
           </div>
-          <button id="btnCreateFromList" type="button" class="btn btn-primary">Nueva evaluación</button>
+          <button id="btnCreateFromList" type="button" class="btn btn-primary" style="flex-shrink:0;">➕ Nueva evaluación</button>
         </div>
 
-        <div class="source-tabs" style="margin-bottom:16px;">
-          <button type="button" class="source-tab btn-list-filter ${state.listFilter === 'ACTIVES' ? 'active' : ''}" data-lf="ACTIVES">
-            Activas: Borradores y Publicadas (${activeList.length})
+        <div class="segmented-tabs" role="tablist">
+          <button type="button" class="segmented-tab btn-list-filter ${state.listFilter === 'ACTIVES' ? 'active' : ''}" data-lf="ACTIVES">
+            📂 Activas (${activeList.length})
           </button>
-          <button type="button" class="source-tab btn-list-filter ${state.listFilter === 'ARCHIVED' ? 'active' : ''}" data-lf="ARCHIVED">
-            Archivadas (${archivedList.length})
+          <button type="button" class="segmented-tab btn-list-filter ${state.listFilter === 'ARCHIVED' ? 'active' : ''}" data-lf="ARCHIVED">
+            🗄️ Archivadas (${archivedList.length})
           </button>
         </div>
 
         ${shown.length === 0 ? `
           <p style="color:var(--text-muted);">${state.listFilter === 'ARCHIVED'
             ? 'No tiene evaluaciones archivadas.'
-            : 'Aún no ha creado evaluaciones activas. Utilice la pestaña <strong>Subir Contenido</strong> para crear la primera.'}</p>
+            : 'Aún no ha creado evaluaciones activas. Utilice el botón <strong>➕ Nueva evaluación</strong> para crear la primera.'}</p>
         ` : `
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Título</th>
+                  <th>Evaluación</th>
                   <th>Curso / Asignatura</th>
                   <th>Ítems / Intentos</th>
                   <th>Estado</th>
@@ -1357,25 +1357,27 @@ window.TeacherModule = (function () {
                       <td>${esc(ev.curso)}<div style="font-size:0.8rem;color:var(--text-muted);">${esc(ev.asignatura)}</div></td>
                       <td>${ev.total_preguntas} ítems<div style="font-size:0.8rem;color:var(--text-muted);">${attempts} intento(s)</div></td>
                       <td><span class="badge ${statusBadge}">${esc(ev.estado)}</span></td>
-                      <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <td class="eval-actions-cell">
+                        <div class="eval-actions-bar">
                         ${ev.estado === 'ARCHIVADA' ? `
-                          <button type="button" class="btn btn-primary btn-sm btn-restore-eval" data-id="${esc(ev.eval_id)}">Restaurar a borrador</button>
-                          <button type="button" class="btn btn-outline btn-sm btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">Monitoreo</button>
-                          ${attempts === 0 ? `<button type="button" class="btn btn-danger btn-sm btn-hard-del-eval" data-id="${esc(ev.eval_id)}">Eliminar</button>` : ''}
+                          <button type="button" class="btn-action-soft green btn-restore-eval" data-id="${esc(ev.eval_id)}">♻️ Restaurar</button>
+                          <button type="button" class="btn-action-soft blue btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">📊 Monitoreo</button>
+                          ${attempts === 0 ? `<button type="button" class="btn-action-soft red btn-hard-del-eval" data-id="${esc(ev.eval_id)}">🗑️ Eliminar</button>` : ''}
                         ` : ev.estado === 'BORRADOR' ? `
-                          <button type="button" class="btn btn-primary btn-sm btn-open-edit" data-id="${esc(ev.eval_id)}">Seguir editando</button>
-                          <button type="button" class="btn btn-accent btn-sm btn-preview-list" data-id="${esc(ev.eval_id)}">📱 Vista previa</button>
-                          <button type="button" class="btn btn-success btn-sm btn-quick-pub" data-id="${esc(ev.eval_id)}">Publicar</button>
+                          <button type="button" class="btn-action-soft btn-open-edit" data-id="${esc(ev.eval_id)}">✏️ Editar</button>
+                          <button type="button" class="btn-action-soft blue btn-preview-list" data-id="${esc(ev.eval_id)}">📱 Vista previa</button>
+                          <button type="button" class="btn-action-soft green btn-quick-pub" data-id="${esc(ev.eval_id)}">🚀 Publicar</button>
                           ${attempts === 0
-                            ? `<button type="button" class="btn btn-danger btn-sm btn-hard-del-eval" data-id="${esc(ev.eval_id)}">Eliminar</button>`
-                            : `<button type="button" class="btn btn-outline btn-sm btn-arch-eval" data-id="${esc(ev.eval_id)}">Archivar</button>`}
+                            ? `<button type="button" class="btn-action-soft red btn-hard-del-eval" data-id="${esc(ev.eval_id)}">🗑️ Eliminar</button>`
+                            : `<button type="button" class="btn-action-soft amber btn-arch-eval" data-id="${esc(ev.eval_id)}">🗄️ Archivar</button>`}
                         ` : `
-                          <button type="button" class="btn btn-outline btn-sm btn-open-edit" data-id="${esc(ev.eval_id)}">Editar</button>
-                          <button type="button" class="btn btn-accent btn-sm btn-preview-list" data-id="${esc(ev.eval_id)}">📱 Vista previa</button>
-                          <button type="button" class="btn btn-outline btn-sm btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">Monitoreo</button>
-                          <button type="button" class="btn btn-outline btn-sm btn-pause-eval" data-id="${esc(ev.eval_id)}">Pausar</button>
-                          <button type="button" class="btn btn-danger btn-sm btn-arch-eval" data-id="${esc(ev.eval_id)}">Archivar</button>
+                          <button type="button" class="btn-action-soft btn-open-edit" data-id="${esc(ev.eval_id)}">✏️ Editar</button>
+                          <button type="button" class="btn-action-soft blue btn-preview-list" data-id="${esc(ev.eval_id)}">📱 Vista previa</button>
+                          <button type="button" class="btn-action-soft blue btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">📊 Monitoreo</button>
+                          <button type="button" class="btn-action-soft amber btn-pause-eval" data-id="${esc(ev.eval_id)}">⏸️ Pausar</button>
+                          <button type="button" class="btn-action-soft red btn-arch-eval" data-id="${esc(ev.eval_id)}">🗄️ Archivar</button>
                         `}
+                        </div>
                       </td>
                     </tr>
                   `;

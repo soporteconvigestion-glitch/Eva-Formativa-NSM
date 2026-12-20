@@ -413,3 +413,109 @@
   background: #EDF7ED;
   border-color: #2E7D32;
 }
+
+/* ============================================================================
+ * BARRA DE ACCIONES LIMPIA Y BOTONES CON APOYO VISUAL (PANEL DOCENTE)
+ * ============================================================================ */
+
+.section-header-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.section-header-text {
+  flex: 1 1 320px;
+}
+
+.segmented-tabs {
+  display: inline-flex;
+  background: #E2E8F0;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+
+.segmented-tab {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.86rem;
+  padding: 7px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.segmented-tab.active {
+  background: #FFFFFF;
+  color: var(--brand-primary);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.eval-actions-cell {
+  white-space: nowrap;
+}
+
+.eval-actions-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-action-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1E293B;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+}
+
+.btn-action-soft:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+.btn-action-soft.blue {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1D4ED8;
+}
+.btn-action-soft.blue:hover { background: #DBEAFE; }
+
+.btn-action-soft.green {
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+  color: #15803D;
+}
+.btn-action-soft.green:hover { background: #DCFCE7; }
+
+.btn-action-soft.amber {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+.btn-action-soft.amber:hover { background: #FEF3C7; }
+
+.btn-action-soft.red {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+.btn-action-soft.red:hover { background: #FEE2E2; }
