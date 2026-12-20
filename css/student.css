@@ -1436,3 +1436,54 @@
   color: #1E242B !important;
   border-color: #B8B0A0 !important;
 }
+
+/* ============================================================================
+ * TARJETAS VISUALES GRANDES 2x2 (Figura Excluida, Inglés, 1° a 4° Básico)
+ * ============================================================================ */
+
+.visual-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.option-btn.visual-card-opt {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 16px 10px;
+  gap: 10px;
+  min-height: 132px;
+  position: relative;
+}
+
+.option-btn.visual-card-opt .option-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.visual-card-art {
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.3rem;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.visual-card-art svg {
+  width: 56px;
+  height: 56px;
+}
+
+.visual-card-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+}

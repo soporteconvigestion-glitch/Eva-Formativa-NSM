@@ -1300,6 +1300,31 @@ window.StudentModule = (function () {
       `;
     }
 
+    const useVisualCards = Boolean(q.vista_tarjetas_visuales) && (q.tipo === 'termino_excluido' || q.tipo === 'multiacierto');
+
+    if (useVisualCards) {
+      return `
+        <div class="visual-card-grid">
+          ${item.shuffledOptions.map(function (opt) {
+            const isSelected = g.selectedOptIds.indexOf(opt.opt_id) !== -1;
+            let stateClass = isSelected ? 'selected' : '';
+            if (g.answeredCurrent) {
+              if (opt.es_correcta) stateClass = 'correct';
+              else if (isSelected && !opt.es_correcta) stateClass = 'wrong';
+            }
+            const artHtml = opt.icono ? window.API.renderVisualIconHtml(opt.icono, 54) : '';
+            return `
+              <button type="button" class="option-btn visual-card-opt ${stateClass}" data-opt-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
+                <span class="option-check">${isSelected ? '✓' : ''}</span>
+                ${artHtml ? `<span class="visual-card-art">${artHtml}</span>` : ''}
+                <span class="visual-card-label">${esc(opt.texto)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     return `
       <div class="option-list">
         ${item.shuffledOptions.map(function (opt) {
@@ -1309,7 +1334,7 @@ window.StudentModule = (function () {
             if (opt.es_correcta) stateClass = 'correct';
             else if (isSelected && !opt.es_correcta) stateClass = 'wrong';
           }
-          const iconHtml = opt.icono ? window.API.renderVisualIconHtml(opt.icono, 26) : '';
+          const iconHtml = (q.tipo !== 'verdadero_falso' && opt.icono) ? window.API.renderVisualIconHtml(opt.icono, 26) : '';
           return `
             <button type="button" class="option-btn ${stateClass}" data-opt-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
               <span class="option-check">${isSelected ? '✓' : ''}</span>

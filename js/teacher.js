@@ -727,10 +727,13 @@ window.TeacherModule = (function () {
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap;">
-        <button id="btnNewWizard" type="button" class="btn btn-outline">Crear nueva evaluación</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnAddManualVisualItem" type="button" class="btn-action-soft blue" style="padding:9px 14px;font-size:0.9rem;">➕ Agregar ítem visual (2×2)</button>
+          <button id="btnNewWizard" type="button" class="btn btn-outline">Crear nueva evaluación</button>
+        </div>
         <div style="display:flex;gap:10px;">
-          <button id="btnSaveDraftBottom" type="button" class="btn btn-outline">Guardar borrador</button>
-          <button id="btnPublishBottom" type="button" class="btn btn-success btn-lg">Publicar al curso</button>
+          <button id="btnSaveDraftBottom" type="button" class="btn btn-outline">💾 Guardar borrador</button>
+          <button id="btnPublishBottom" type="button" class="btn btn-success btn-lg">🚀 Publicar al curso</button>
         </div>
       </div>
     `;
@@ -882,7 +885,8 @@ window.TeacherModule = (function () {
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
                     <div style="display:flex;align-items:center;gap:8px;">
                       <code>${esc(p.opt_id)}</code>
-                      <input type="text" class="form-control edit-pair-icon" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.icono || '')}" placeholder="Icono (ej: 🌱)" style="width:92px;padding:4px 8px;" />
+                      ${p.icono ? window.API.renderVisualIconHtml(p.icono, 28) : ''}
+                      <button type="button" class="btn-action-soft blue btn-pick-escena-pair" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}">🎨 Elegir figura</button>
                       ${(p.imagen && String(p.imagen).startsWith('data:image/')) ? `<img src="${esc(p.imagen)}" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:6px;" />` : ''}
                     </div>
                     <label class="btn btn-outline btn-sm" style="cursor:pointer;">
@@ -904,16 +908,28 @@ window.TeacherModule = (function () {
           </div>
         ` : `
           <div>
+            ${(q.tipo === 'termino_excluido' || q.tipo === 'multiacierto') ? `
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:10px;cursor:pointer;background:#EFF6FF;border:1px solid #BFDBFE;padding:8px 12px;border-radius:8px;">
+                <input type="checkbox" class="edit-q-visual-cards" data-qid="${esc(q.q_id)}" ${q.vista_tarjetas_visuales ? 'checked' : ''} />
+                <span>Mostrar alternativas como tarjetas visuales grandes (2×2) — ideal para 1° a 4° Básico e Inglés</span>
+              </label>
+            ` : ''}
             <label class="form-label">Alternativas (opt_id inmutable)</label>
             ${(q.opciones || []).map(function (o, oIdx) {
               return `
                 <div class="review-option-row ${o.es_correcta ? 'is-correct' : ''} ${o.revisar_feedback ? 'needs-review' : ''}">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-                    <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
-                      <input type="checkbox" class="edit-opt-correct" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}" ${o.es_correcta ? 'checked' : ''} />
-                      <span>Es correcta</span>
-                      <code style="font-size:0.78rem;">${esc(o.opt_id)}</code>
-                    </label>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+                        <input type="checkbox" class="edit-opt-correct" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}" ${o.es_correcta ? 'checked' : ''} />
+                        <span>Es correcta</span>
+                        <code style="font-size:0.78rem;">${esc(o.opt_id)}</code>
+                      </label>
+                      ${q.tipo !== 'verdadero_falso' ? `
+                        ${o.icono ? window.API.renderVisualIconHtml(o.icono, 26) : ''}
+                        <button type="button" class="btn-action-soft blue btn-pick-escena-opt" data-qid="${esc(q.q_id)}" data-oidx="${oIdx}">🎨 Figura</button>
+                      ` : ''}
+                    </div>
                     ${o.revisar_feedback ? `
                       <div style="display:flex;align-items:center;gap:8px;">
                         <span class="badge badge-warning">Revisar feedback</span>
@@ -974,6 +990,34 @@ window.TeacherModule = (function () {
       renderWizard();
     });
 
+    const btnAddVisual = document.getElementById('btnAddManualVisualItem');
+    if (btnAddVisual) {
+      btnAddVisual.addEventListener('click', function () {
+        const list = state.draft.mazo.preguntas || [];
+        const newQId = 'q' + (list.length + 1) + '_' + Date.now().toString().slice(-3);
+        list.push({
+          q_id: newQId,
+          tipo: 'termino_excluido',
+          enunciado: 'Observa las figuras y selecciona la que NO corresponde al grupo.',
+          figura_svg: '',
+          figura_imagen: '',
+          vista_tarjetas_visuales: true,
+          referencia_guia: 'Actividad visual de clasificación',
+          feedback_acierto_general: '¡Excelente observación! Identificaste correctamente la figura excluida.',
+          opciones: [
+            { opt_id: 'o1', icono: 'ee:m_pulpo', texto: 'Pulpo', es_correcta: false, orden_hueco: 0, feedback_acierto: 'Es un animal.', feedback_error: 'El pulpo pertenece al grupo de los animales.' },
+            { opt_id: 'o2', icono: 'ee:m_pez', texto: 'Pez', es_correcta: false, orden_hueco: 0, feedback_acierto: 'Es un animal.', feedback_error: 'El pez pertenece al grupo de los animales.' },
+            { opt_id: 'o3', icono: 'ee:e_lapiz', texto: 'Lápiz', es_correcta: true, orden_hueco: 0, feedback_acierto: 'Correcto: el lápiz es un útil escolar, no un animal.', feedback_error: 'Revisa qué objeto no es un animal.' },
+            { opt_id: 'o4', icono: 'ee:s_leon', texto: 'León', es_correcta: false, orden_hueco: 0, feedback_acierto: 'Es un animal.', feedback_error: 'El león pertenece al grupo de los animales.' }
+          ],
+          pares: []
+        });
+        state.editingQId = newQId;
+        window.API.toast('Ítem visual 2×2 agregado. Personaliza las figuras con "🎨 Figura".', 'success');
+        renderWizardStep3();
+      });
+    }
+
     document.querySelectorAll('.btn-edit-q').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.editingQId = btn.getAttribute('data-qid');
@@ -1033,6 +1077,38 @@ window.TeacherModule = (function () {
       btn.addEventListener('click', function () {
         const q = findQ(btn.getAttribute('data-qid'));
         if (q) openEscenaEscolarModal_(q);
+      });
+    });
+
+    // Selector rápido de figuras EscenaEscolar en opciones y pares + modo tarjetas 2x2
+    document.querySelectorAll('.edit-q-visual-cards').forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        const q = findQ(chk.getAttribute('data-qid'));
+        if (q) q.vista_tarjetas_visuales = chk.checked;
+      });
+    });
+
+    document.querySelectorAll('.btn-pick-escena-opt').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const q = findQ(btn.getAttribute('data-qid'));
+        const idx = parseInt(btn.getAttribute('data-oidx'), 10);
+        if (!q || !q.opciones[idx]) return;
+        openEscenaFigurePicker_(function (chosenId) {
+          q.opciones[idx].icono = chosenId;
+          renderWizardStep3();
+        });
+      });
+    });
+
+    document.querySelectorAll('.btn-pick-escena-pair').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const q = findQ(btn.getAttribute('data-qid'));
+        const idx = parseInt(btn.getAttribute('data-pidx'), 10);
+        if (!q || !q.pares[idx]) return;
+        openEscenaFigurePicker_(function (chosenId) {
+          q.pares[idx].icono = chosenId;
+          renderWizardStep3();
+        });
       });
     });
 
@@ -1527,6 +1603,76 @@ window.TeacherModule = (function () {
    * VISTA PREVIA EN TELÉFONO (SIMULADOR COMO ESTUDIANTE — 0 TOKENS / 0 INTENTOS)
    * ========================================================================== */
 
+  function openEscenaFigurePicker_(onSelect) {
+    const lib = window.ESCENA_LIBRARY || [];
+    const cats = window.ESCENA_CATEGORIES || [];
+    let selectedCat = 'all';
+    let query = '';
+
+    function renderPicker() {
+      const esc = window.API.escapeHtml;
+      const filtered = lib.filter(function (it) {
+        if (selectedCat !== 'all' && it.category !== selectedCat) return false;
+        if (!query) return true;
+        return (it.name + ' ' + it.tags + ' ' + it.category).toLowerCase().indexOf(query.toLowerCase()) !== -1;
+      });
+
+      const html = `
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <input id="pickerSearchInput" type="search" class="form-control" style="flex:1;min-width:180px;" placeholder="Buscar figura (ej: manzana, corazón, lápiz, pez, sol...)" value="${esc(query)}" />
+          <select id="pickerCatSelect" class="form-select" style="width:200px;">
+            ${cats.map(function (c) {
+              return `<option value="${esc(c.id)}" ${c.id === selectedCat ? 'selected' : ''}>${esc(c.name)}</option>`;
+            }).join('')}
+          </select>
+          <button id="btnPickerClear" type="button" class="btn btn-outline btn-sm">Sin figura</button>
+        </div>
+        <div class="escena-picker-grid">
+          ${filtered.map(function (it) {
+            return `
+              <button type="button" class="escena-picker-btn" data-eeid="ee:${esc(it.id)}">
+                ${window.renderEscenaIconSvg(it.id, 42)}
+                <span>${esc(it.name)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      window.API.openModal('Elegir figura de EscenaEscolar', html);
+
+      const searchEl = document.getElementById('pickerSearchInput');
+      if (searchEl) {
+        searchEl.focus();
+        searchEl.setSelectionRange(searchEl.value.length, searchEl.value.length);
+        searchEl.addEventListener('input', function () {
+          query = searchEl.value;
+          renderPicker();
+        });
+      }
+      const catEl = document.getElementById('pickerCatSelect');
+      if (catEl) {
+        catEl.addEventListener('change', function () {
+          selectedCat = catEl.value;
+          renderPicker();
+        });
+      }
+      document.getElementById('btnPickerClear').addEventListener('click', function () {
+        window.API.closeModal();
+        onSelect('');
+      });
+      document.querySelectorAll('.escena-picker-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const val = btn.getAttribute('data-eeid');
+          window.API.closeModal();
+          onSelect(val);
+        });
+      });
+    }
+
+    renderPicker();
+  }
+
   function openEscenaEscolarModal_(targetQuestion) {
     const existing = document.getElementById('escenaEmbedOverlay');
     if (existing) existing.remove();
@@ -1576,23 +1722,58 @@ window.TeacherModule = (function () {
 
       let bodyItemsHtml = '';
       if (q.tipo === 'relacionar') {
-        bodyItemsHtml = (q.pares || []).map(function (p, i) {
-          const vis = (p.imagen && String(p.imagen).startsWith('data:image/'))
-            ? `<img src="${esc(p.imagen)}" alt="" style="width:28px;height:28px;border-radius:6px;object-fit:cover;" />`
-            : (p.icono ? window.API.renderVisualIconHtml(p.icono, 28) : '');
-          return `
-            <div class="phone-preview-opt ${revealAnswers ? 'reveal-ok' : ''}">
-              ${vis}
-              <div style="flex:1;">
-                <strong>${esc(p.concepto)}</strong>
-                ${revealAnswers ? `<div style="font-size:0.8rem;opacity:0.9;">→ ${esc(p.definicion)}</div>` : `<div style="font-size:0.78rem;opacity:0.75;">(Pareja ${i + 1})</div>`}
+        const pares = q.pares || [];
+        bodyItemsHtml = `
+          <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;opacity:0.72;margin-bottom:6px;">1. Conceptos</div>
+          ${pares.map(function (p, i) {
+            const vis = (p.imagen && String(p.imagen).startsWith('data:image/'))
+              ? `<img src="${esc(p.imagen)}" alt="" style="width:28px;height:28px;border-radius:6px;object-fit:cover;" />`
+              : (p.icono ? window.API.renderVisualIconHtml(p.icono, 28) : '');
+            return `
+              <div class="phone-preview-opt ${revealAnswers ? 'reveal-ok' : ''}">
+                ${vis}
+                <div style="flex:1;">
+                  <strong>${esc(p.concepto)}</strong>
+                  ${revealAnswers ? `<div style="font-size:0.8rem;opacity:0.9;">→ ${esc(p.definicion)}</div>` : ''}
+                </div>
+                ${revealAnswers ? `<span class="badge badge-info">${i + 1}</span>` : ''}
               </div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('')}
+          ${!revealAnswers ? `
+            <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;opacity:0.72;margin:10px 0 6px;">2. Ideas o definiciones a unir</div>
+            ${pares.map(function (p) {
+              return `<div class="phone-preview-opt"><span>${esc(p.definicion)}</span></div>`;
+            }).join('')}
+          ` : ''}
+        `;
+      } else if (q.tipo === 'completar') {
+        bodyItemsHtml = `
+          <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;opacity:0.72;margin-bottom:4px;">Banco de fichas tocables</div>
+          <div class="phone-preview-chip-bank">
+            ${(q.opciones || []).map(function (o) {
+              const ico = o.icono ? window.API.renderVisualIconHtml(o.icono, 22) : '';
+              return `<span class="phone-preview-chip ${revealAnswers && o.es_correcta ? 'reveal-ok' : ''}">${ico}${esc(o.texto)}</span>`;
+            }).join('')}
+          </div>
+        `;
+      } else if (q.vista_tarjetas_visuales && (q.tipo === 'termino_excluido' || q.tipo === 'multiacierto')) {
+        bodyItemsHtml = `
+          <div class="phone-preview-visual-grid">
+            ${(q.opciones || []).map(function (o) {
+              const art = o.icono ? window.API.renderVisualIconHtml(o.icono, 48) : '';
+              return `
+                <div class="phone-preview-visual-card ${revealAnswers && o.es_correcta ? 'reveal-ok' : ''}">
+                  ${art ? `<div style="background:#fff;border-radius:10px;padding:6px;border:1px solid #cbd5e1;">${art}</div>` : ''}
+                  <span>${esc(o.texto)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
       } else {
         bodyItemsHtml = (q.opciones || []).map(function (o) {
-          const ico = o.icono ? window.API.renderVisualIconHtml(o.icono, 24) : '';
+          const ico = (q.tipo !== 'verdadero_falso' && o.icono) ? window.API.renderVisualIconHtml(o.icono, 24) : '';
           return `
             <div class="phone-preview-opt ${revealAnswers && o.es_correcta ? 'reveal-ok' : ''}">
               <span>${revealAnswers && o.es_correcta ? '✓' : '○'}</span>
