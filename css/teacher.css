@@ -333,3 +333,83 @@
   justify-content: center;
   flex-shrink: 0;
 }
+
+/* ============================================================================
+ * SIMULADOR DE TELÉFONO (VISTA PREVIA COMO ESTUDIANTE EN PANEL DOCENTE)
+ * ============================================================================ */
+
+.phone-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.phone-preview-shell {
+  width: 100%;
+  max-width: 375px;
+  margin: 0 auto;
+  border-radius: 30px;
+  padding: 14px;
+  background: #0F172A;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
+  border: 5px solid #334155;
+}
+
+.phone-preview-screen {
+  border-radius: 20px;
+  padding: 16px 14px;
+  background: linear-gradient(180deg, #1E1B4B 0%, #1E293B 100%);
+  color: #F8FAFC;
+  min-height: 430px;
+}
+
+.phone-preview-screen.inclusive {
+  background: #FAF6EE;
+  color: #1E242B;
+  line-height: 1.72;
+}
+
+.phone-preview-card {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 16px;
+  padding: 14px;
+  margin-top: 10px;
+}
+
+.phone-preview-screen.inclusive .phone-preview-card {
+  background: #FFFDF8;
+  border: 2px solid #D6CFC2;
+  color: #1E242B;
+}
+
+.phone-preview-opt {
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.7);
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phone-preview-opt.reveal-ok {
+  border-color: #4ADE80;
+  background: rgba(34, 197, 94, 0.2);
+}
+
+.phone-preview-screen.inclusive .phone-preview-opt {
+  background: #FFFFFF;
+  border-color: #B8B0A0;
+  color: #1E242B;
+}
+
+.phone-preview-screen.inclusive .phone-preview-opt.reveal-ok {
+  background: #EDF7ED;
+  border-color: #2E7D32;
+}

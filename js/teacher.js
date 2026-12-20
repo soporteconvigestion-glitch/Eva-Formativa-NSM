@@ -18,6 +18,7 @@ window.TeacherModule = (function () {
     draft: null, // { eval_id, version, estado, curso, asignatura, titulo, puntos_acierto, penalizacion_error, mazo, validacion }
     editingQId: null,
     evaluations: [],
+    listFilter: 'ACTIVES', // 'ACTIVES' | 'ARCHIVED'
     monitoringData: null,
     monitoringFilters: { curso: '', asignatura: '', eval_id: '' }
   };
@@ -668,10 +669,11 @@ window.TeacherModule = (function () {
             <h2 style="margin:0;color:var(--brand-primary);">${esc(d.titulo)}</h2>
             <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted);">
               ${preguntas.length} ítems · +${d.puntos_acierto} pts acierto / -${d.penalizacion_error} pts error ·
-              Editar textos o claves no consume cuota de IA.
+              <em>Guardar borrador</em> guarda su avance en privado para continuar después; <em>Publicar al curso</em> la hace visible a sus estudiantes.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btnPreviewPhone" type="button" class="btn btn-accent">📱 Vista previa en teléfono</button>
             <button id="btnSaveDraftLocal" type="button" class="btn btn-outline">Guardar borrador</button>
             <button id="btnPublishEval" type="button" class="btn btn-success btn-lg">Publicar al curso</button>
           </div>
@@ -939,6 +941,9 @@ window.TeacherModule = (function () {
     const saveFn = function () { saveDraftToServer('BORRADOR'); };
     const pubFn = function () { saveDraftToServer('PUBLICADA'); };
 
+    document.getElementById('btnPreviewPhone').addEventListener('click', function () {
+      openPhonePreviewModal(state.draft);
+    });
     document.getElementById('btnSaveDraftLocal').addEventListener('click', saveFn);
     document.getElementById('btnSaveDraftBottom').addEventListener('click', saveFn);
     document.getElementById('btnPublishEval').addEventListener('click', pubFn);
@@ -1264,14 +1269,15 @@ window.TeacherModule = (function () {
   }
 
   /* ==========================================================================
-   * MIS EVALUACIONES
+   * MIS EVALUACIONES (Borradores, Publicadas, Archivadas y Eliminación segura)
    * ========================================================================== */
 
   async function loadAndRenderEvaluationsList() {
     const main = document.getElementById('teacherMain');
     try {
       const res = await window.API.post('list_teacher_evaluations', {
-        correoDocente: state.session.correo
+        correoDocente: state.session.correo,
+        includeArchived: true
       }, { loadingText: 'Cargando sus evaluaciones...' });
       state.evaluations = res.evaluaciones || [];
     } catch (err) {
@@ -1279,16 +1285,42 @@ window.TeacherModule = (function () {
       state.evaluations = [];
     }
 
+    renderEvaluationsListView_();
+  }
+
+  function renderEvaluationsListView_() {
+    const main = document.getElementById('teacherMain');
     const esc = window.API.escapeHtml;
+
+    const activeList = state.evaluations.filter(function (ev) { return ev.estado !== 'ARCHIVADA'; });
+    const archivedList = state.evaluations.filter(function (ev) { return ev.estado === 'ARCHIVADA'; });
+    const shown = state.listFilter === 'ARCHIVED' ? archivedList : activeList;
+
     main.innerHTML = `
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
-          <h2 style="margin:0;color:var(--brand-primary);">Mis evaluaciones formativas</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div>
+            <h2 style="margin:0;color:var(--brand-primary);">Mis evaluaciones formativas</h2>
+            <p style="margin:4px 0 0;font-size:0.84rem;color:var(--text-muted);">
+              Las evaluaciones sin intentos de estudiantes pueden eliminarse definitivamente. Las que ya tienen avances registrados solo se archivan para proteger el historial.
+            </p>
+          </div>
           <button id="btnCreateFromList" type="button" class="btn btn-primary">Nueva evaluación</button>
         </div>
 
-        ${state.evaluations.length === 0 ? `
-          <p style="color:var(--text-muted);">Aún no ha creado evaluaciones. Utilice la pestaña <strong>Subir Contenido</strong> para crear la primera.</p>
+        <div class="source-tabs" style="margin-bottom:16px;">
+          <button type="button" class="source-tab btn-list-filter ${state.listFilter === 'ACTIVES' ? 'active' : ''}" data-lf="ACTIVES">
+            Activas: Borradores y Publicadas (${activeList.length})
+          </button>
+          <button type="button" class="source-tab btn-list-filter ${state.listFilter === 'ARCHIVED' ? 'active' : ''}" data-lf="ARCHIVED">
+            Archivadas (${archivedList.length})
+          </button>
+        </div>
+
+        ${shown.length === 0 ? `
+          <p style="color:var(--text-muted);">${state.listFilter === 'ARCHIVED'
+            ? 'No tiene evaluaciones archivadas.'
+            : 'Aún no ha creado evaluaciones activas. Utilice la pestaña <strong>Subir Contenido</strong> para crear la primera.'}</p>
         ` : `
           <div class="table-wrap">
             <table class="data-table">
@@ -1296,25 +1328,45 @@ window.TeacherModule = (function () {
                 <tr>
                   <th>Título</th>
                   <th>Curso / Asignatura</th>
-                  <th>Ítems</th>
+                  <th>Ítems / Intentos</th>
                   <th>Estado</th>
-                  <th>Versión</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                ${state.evaluations.map(function (ev) {
+                ${shown.map(function (ev) {
+                  const attempts = Number(ev.intentos_registrados) || 0;
+                  const statusBadge = ev.estado === 'PUBLICADA'
+                    ? 'badge-success'
+                    : (ev.estado === 'ARCHIVADA' ? 'badge-neutral' : 'badge-warning');
                   return `
                     <tr>
-                      <td><strong>${esc(ev.titulo)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(ev.eval_id)}</div></td>
+                      <td>
+                        <strong>${esc(ev.titulo)}</strong>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">${esc(ev.eval_id)} · v${ev.version}</div>
+                      </td>
                       <td>${esc(ev.curso)}<div style="font-size:0.8rem;color:var(--text-muted);">${esc(ev.asignatura)}</div></td>
-                      <td>${ev.total_preguntas}</td>
-                      <td><span class="badge ${ev.estado === 'PUBLICADA' ? 'badge-success' : 'badge-warning'}">${esc(ev.estado)}</span></td>
-                      <td>v${ev.version}</td>
+                      <td>${ev.total_preguntas} ítems<div style="font-size:0.8rem;color:var(--text-muted);">${attempts} intento(s)</div></td>
+                      <td><span class="badge ${statusBadge}">${esc(ev.estado)}</span></td>
                       <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-outline btn-sm btn-open-edit" data-id="${esc(ev.eval_id)}">Revisar / Editar</button>
-                        <button type="button" class="btn btn-outline btn-sm btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">Monitoreo</button>
-                        <button type="button" class="btn btn-danger btn-sm btn-arch-eval" data-id="${esc(ev.eval_id)}">Archivar</button>
+                        ${ev.estado === 'ARCHIVADA' ? `
+                          <button type="button" class="btn btn-primary btn-sm btn-restore-eval" data-id="${esc(ev.eval_id)}">Restaurar a borrador</button>
+                          <button type="button" class="btn btn-outline btn-sm btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">Monitoreo</button>
+                          ${attempts === 0 ? `<button type="button" class="btn btn-danger btn-sm btn-hard-del-eval" data-id="${esc(ev.eval_id)}">Eliminar</button>` : ''}
+                        ` : ev.estado === 'BORRADOR' ? `
+                          <button type="button" class="btn btn-primary btn-sm btn-open-edit" data-id="${esc(ev.eval_id)}">Seguir editando</button>
+                          <button type="button" class="btn btn-accent btn-sm btn-preview-list" data-id="${esc(ev.eval_id)}">📱 Vista previa</button>
+                          <button type="button" class="btn btn-success btn-sm btn-quick-pub" data-id="${esc(ev.eval_id)}">Publicar</button>
+                          ${attempts === 0
+                            ? `<button type="button" class="btn btn-danger btn-sm btn-hard-del-eval" data-id="${esc(ev.eval_id)}">Eliminar</button>`
+                            : `<button type="button" class="btn btn-outline btn-sm btn-arch-eval" data-id="${esc(ev.eval_id)}">Archivar</button>`}
+                        ` : `
+                          <button type="button" class="btn btn-outline btn-sm btn-open-edit" data-id="${esc(ev.eval_id)}">Editar</button>
+                          <button type="button" class="btn btn-accent btn-sm btn-preview-list" data-id="${esc(ev.eval_id)}">📱 Vista previa</button>
+                          <button type="button" class="btn btn-outline btn-sm btn-open-mon" data-curso="${esc(ev.curso)}" data-asig="${esc(ev.asignatura)}" data-id="${esc(ev.eval_id)}">Monitoreo</button>
+                          <button type="button" class="btn btn-outline btn-sm btn-pause-eval" data-id="${esc(ev.eval_id)}">Pausar</button>
+                          <button type="button" class="btn btn-danger btn-sm btn-arch-eval" data-id="${esc(ev.eval_id)}">Archivar</button>
+                        `}
                       </td>
                     </tr>
                   `;
@@ -1333,6 +1385,13 @@ window.TeacherModule = (function () {
       renderActiveTab();
     });
 
+    main.querySelectorAll('.btn-list-filter').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.listFilter = btn.getAttribute('data-lf');
+        renderEvaluationsListView_();
+      });
+    });
+
     main.querySelectorAll('.btn-open-edit').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const id = btn.getAttribute('data-id');
@@ -1343,6 +1402,65 @@ window.TeacherModule = (function () {
         state.wizardStep = 3;
         renderShell();
         renderActiveTab();
+      });
+    });
+
+    main.querySelectorAll('.btn-preview-list').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const id = btn.getAttribute('data-id');
+        const found = state.evaluations.find(function (e) { return e.eval_id === id; });
+        if (found) openPhonePreviewModal(found);
+      });
+    });
+
+    main.querySelectorAll('.btn-quick-pub').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const id = btn.getAttribute('data-id');
+        if (!confirm('¿Publicar esta evaluación para que los estudiantes del curso puedan responderla?')) return;
+        try {
+          await window.API.post('publish_evaluation', {
+            correoDocente: state.session.correo,
+            eval_id: id
+          }, { loadingText: 'Publicando evaluación...' });
+          window.API.toast('Evaluación publicada correctamente.', 'success');
+          loadAndRenderEvaluationsList();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
+
+    main.querySelectorAll('.btn-pause-eval').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const id = btn.getAttribute('data-id');
+        if (!confirm('¿Pausar esta evaluación y pasarla a borrador? Dejará de estar visible temporalmente sin perder los intentos ya registrados.')) return;
+        try {
+          await window.API.post('unpublish_evaluation', {
+            correoDocente: state.session.correo,
+            eval_id: id
+          }, { loadingText: 'Pausando evaluación...' });
+          window.API.toast('Evaluación pausada (ahora en estado BORRADOR).', 'success');
+          loadAndRenderEvaluationsList();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
+
+    main.querySelectorAll('.btn-restore-eval').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const id = btn.getAttribute('data-id');
+        try {
+          await window.API.post('restore_evaluation', {
+            correoDocente: state.session.correo,
+            eval_id: id
+          }, { loadingText: 'Restaurando evaluación...' });
+          window.API.toast('Evaluación restaurada a BORRADOR.', 'success');
+          state.listFilter = 'ACTIVES';
+          loadAndRenderEvaluationsList();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
       });
     });
 
@@ -1362,19 +1480,151 @@ window.TeacherModule = (function () {
     main.querySelectorAll('.btn-arch-eval').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         const id = btn.getAttribute('data-id');
-        if (!confirm('¿Archivar esta evaluación? Dejará de estar visible para los estudiantes.')) return;
+        if (!confirm('¿Archivar esta evaluación? Dejará de estar visible para los estudiantes, pero podrá restaurarla en la pestaña "Archivadas".')) return;
         try {
           await window.API.post('delete_evaluation', {
             correoDocente: state.session.correo,
             eval_id: id
           }, { loadingText: 'Archivando evaluación...' });
-          window.API.toast('Evaluación archivada.', 'success');
+          window.API.toast('Evaluación archivada. Puede recuperarla en "Archivadas".', 'success');
           loadAndRenderEvaluationsList();
         } catch (err) {
           window.API.toast(err.message, 'error');
         }
       });
     });
+
+    main.querySelectorAll('.btn-hard-del-eval').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const id = btn.getAttribute('data-id');
+        if (!confirm('¿Eliminar definitivamente esta evaluación? Esta acción no se puede deshacer (solo disponible porque aún no tiene intentos de estudiantes).')) return;
+        try {
+          await window.API.post('hard_delete_evaluation', {
+            correoDocente: state.session.correo,
+            eval_id: id
+          }, { loadingText: 'Eliminando evaluación...' });
+          window.API.toast('Evaluación eliminada definitivamente.', 'success');
+          loadAndRenderEvaluationsList();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
+  }
+
+  /* ==========================================================================
+   * VISTA PREVIA EN TELÉFONO (SIMULADOR COMO ESTUDIANTE — 0 TOKENS / 0 INTENTOS)
+   * ========================================================================== */
+
+  function openPhonePreviewModal(evalObj) {
+    const preguntas = (evalObj && evalObj.mazo && Array.isArray(evalObj.mazo.preguntas)) ? evalObj.mazo.preguntas : [];
+    if (preguntas.length === 0) {
+      window.API.toast('Esta evaluación aún no tiene ítems para previsualizar.', 'warning');
+      return;
+    }
+
+    let previewIdx = 0;
+    let previewInclusive = false;
+    let revealAnswers = false;
+
+    function renderPreviewInsideModal() {
+      const q = preguntas[previewIdx];
+      const esc = window.API.escapeHtml;
+      const typeLabel = window.APP_CONFIG.ITEM_TYPE_LABELS[q.tipo] || q.tipo;
+
+      let bodyItemsHtml = '';
+      if (q.tipo === 'relacionar') {
+        bodyItemsHtml = (q.pares || []).map(function (p, i) {
+          const vis = (p.imagen && String(p.imagen).startsWith('data:image/'))
+            ? `<img src="${esc(p.imagen)}" alt="" style="width:28px;height:28px;border-radius:6px;object-fit:cover;" />`
+            : (p.icono ? `<span style="font-size:1.25rem;">${esc(p.icono)}</span>` : '');
+          return `
+            <div class="phone-preview-opt ${revealAnswers ? 'reveal-ok' : ''}">
+              ${vis}
+              <div style="flex:1;">
+                <strong>${esc(p.concepto)}</strong>
+                ${revealAnswers ? `<div style="font-size:0.8rem;opacity:0.9;">→ ${esc(p.definicion)}</div>` : `<div style="font-size:0.78rem;opacity:0.75;">(Pareja ${i + 1})</div>`}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        bodyItemsHtml = (q.opciones || []).map(function (o) {
+          const ico = o.icono ? `<span style="font-size:1.15rem;">${esc(o.icono)}</span>` : '';
+          return `
+            <div class="phone-preview-opt ${revealAnswers && o.es_correcta ? 'reveal-ok' : ''}">
+              <span>${revealAnswers && o.es_correcta ? '✓' : '○'}</span>
+              ${ico}
+              <span>${esc(o.texto)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const html = `
+        <div class="phone-preview-toolbar">
+          <div style="font-size:0.85rem;font-weight:700;color:var(--brand-primary);">
+            Ítem ${previewIdx + 1} de ${preguntas.length}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btnPrevToggleSkin" type="button" class="btn btn-outline btn-sm">
+              ${previewInclusive ? 'Ver modo estándar' : 'Ver Skin Inclusiva'}
+            </button>
+            <button id="btnPrevReveal" type="button" class="btn btn-outline btn-sm">
+              ${revealAnswers ? 'Ocultar respuestas' : 'Ver correctas y feedback'}
+            </button>
+          </div>
+        </div>
+
+        <div class="phone-preview-shell">
+          <div class="phone-preview-screen ${previewInclusive ? 'inclusive' : ''}">
+            <div style="display:flex;justify-content:space-between;font-size:0.76rem;opacity:0.85;">
+              <span>${esc(evalObj.curso)} · ${esc(evalObj.asignatura)}</span>
+              <span>Pregunta ${previewIdx + 1}/${preguntas.length}</span>
+            </div>
+
+            <div class="phone-preview-card">
+              <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;opacity:0.75;margin-bottom:6px;">${esc(typeLabel)}</div>
+              <div style="font-weight:700;font-size:0.98rem;margin-bottom:10px;">${esc(q.enunciado)}</div>
+              ${window.API.renderFigureHtml(q)}
+              <div style="margin-top:10px;">${bodyItemsHtml}</div>
+              ${revealAnswers ? `
+                <div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(34,197,94,0.16);border:1px solid #4ADE80;font-size:0.8rem;">
+                  <strong>Refuerzo positivo:</strong> ${esc(q.feedback_acierto_general || '')}
+                  ${q.referencia_guia ? `<div style="margin-top:4px;"><strong>Guía:</strong> ${esc(q.referencia_guia)}</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px;">
+          <button id="btnPrevItem" type="button" class="btn btn-outline" ${previewIdx === 0 ? 'disabled' : ''}>← Anterior</button>
+          <button id="btnNextItem" type="button" class="btn btn-primary" ${previewIdx >= preguntas.length - 1 ? 'disabled' : ''}>Siguiente →</button>
+        </div>
+      `;
+
+      window.API.openModal('Vista previa en teléfono: ' + evalObj.titulo, html);
+      const modalBody = document.getElementById('globalModalBody');
+      window.API.renderMath(modalBody);
+
+      document.getElementById('btnPrevToggleSkin').addEventListener('click', function () {
+        previewInclusive = !previewInclusive;
+        renderPreviewInsideModal();
+      });
+      document.getElementById('btnPrevReveal').addEventListener('click', function () {
+        revealAnswers = !revealAnswers;
+        renderPreviewInsideModal();
+      });
+      document.getElementById('btnPrevItem').addEventListener('click', function () {
+        if (previewIdx > 0) { previewIdx -= 1; renderPreviewInsideModal(); }
+      });
+      document.getElementById('btnNextItem').addEventListener('click', function () {
+        if (previewIdx < preguntas.length - 1) { previewIdx += 1; renderPreviewInsideModal(); }
+      });
+    }
+
+    renderPreviewInsideModal();
   }
 
   /* ==========================================================================
