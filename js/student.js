@@ -1057,7 +1057,8 @@ window.StudentModule = (function () {
         <div class="chip-bank">
           ${item.shuffledOptions.map(function (opt) {
             const isUsed = g.blankSlots.indexOf(opt.opt_id) !== -1;
-            return `<button type="button" class="chip-token ${isUsed ? 'used' : ''}" data-chip-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>${esc(opt.texto)}</button>`;
+            const iconHtml = opt.icono ? `<span class="opt-visual-icon" style="margin-right:5px;">${esc(opt.icono)}</span>` : '';
+            return `<button type="button" class="chip-token ${isUsed ? 'used' : ''}" data-chip-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>${iconHtml}${esc(opt.texto)}</button>`;
           }).join('')}
         </div>
       `;
@@ -1075,20 +1076,28 @@ window.StudentModule = (function () {
       return `
         <div class="match-grid">
           <div>
-            <div class="match-section-label">1. Conceptos</div>
+            <div class="match-section-label">1. Conceptos (toca uno)</div>
             ${(q.pares || []).map(function (p) {
               const isActive = g.matchActiveConceptId === p.opt_id;
               const num = pairNumbers[p.opt_id];
+              const colorClass = num ? (' pair-color-' + (((num - 1) % 4) + 1)) : '';
+              const badgeClass = num ? (' pair-badge-' + (((num - 1) % 4) + 1)) : '';
+              const visualHtml = (p.imagen && String(p.imagen).startsWith('data:image/'))
+                ? `<span class="match-icon-box"><img src="${esc(p.imagen)}" alt="" /></span>`
+                : (p.icono ? `<span class="match-icon-box">${esc(p.icono)}</span>` : '');
               return `
-                <button type="button" class="match-item ${isActive ? 'active' : ''} ${num ? 'paired' : ''}" data-concept-id="${esc(p.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
-                  <span>${esc(p.concepto)}</span>
-                  ${num ? `<span class="match-badge">${num}</span>` : ''}
+                <button type="button" class="match-item ${isActive ? 'active' : ''} ${num ? 'paired' : ''}${colorClass}" data-concept-id="${esc(p.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
+                  <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${visualHtml}
+                    <span>${esc(p.concepto)}</span>
+                  </span>
+                  ${num ? `<span class="match-badge${badgeClass}">${num}</span>` : ''}
                 </button>
               `;
             }).join('')}
           </div>
           <div>
-            <div class="match-section-label">2. Definiciones</div>
+            <div class="match-section-label">2. Ideas o definiciones correspondientes</div>
             ${item.shuffledDefs.map(function (d) {
               let linkedNum = null;
               Object.keys(g.matchPairs).forEach(function (cId) {
@@ -1096,10 +1105,12 @@ window.StudentModule = (function () {
                   linkedNum = pairNumbers[cId];
                 }
               });
+              const colorClass = linkedNum ? (' pair-color-' + (((linkedNum - 1) % 4) + 1)) : '';
+              const badgeClass = linkedNum ? (' pair-badge-' + (((linkedNum - 1) % 4) + 1)) : '';
               return `
-                <button type="button" class="match-item ${linkedNum ? 'paired' : ''}" data-def-id="${esc(d.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
+                <button type="button" class="match-item ${linkedNum ? 'paired' : ''}${colorClass}" data-def-id="${esc(d.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
                   <span>${esc(d.definicion)}</span>
-                  ${linkedNum ? `<span class="match-badge">${linkedNum}</span>` : ''}
+                  ${linkedNum ? `<span class="match-badge${badgeClass}">${linkedNum}</span>` : ''}
                 </button>
               `;
             }).join('')}
@@ -1117,9 +1128,11 @@ window.StudentModule = (function () {
             if (opt.es_correcta) stateClass = 'correct';
             else if (isSelected && !opt.es_correcta) stateClass = 'wrong';
           }
+          const iconHtml = opt.icono ? `<span class="opt-visual-icon">${esc(opt.icono)}</span>` : '';
           return `
             <button type="button" class="option-btn ${stateClass}" data-opt-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
               <span class="option-check">${isSelected ? '✓' : ''}</span>
+              ${iconHtml}
               <span>${esc(opt.texto)}</span>
             </button>
           `;

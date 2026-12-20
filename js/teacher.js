@@ -542,6 +542,12 @@ window.TeacherModule = (function () {
             </div>
             <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
             <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">
+              <input id="cfgApoyosVisuales" type="checkbox" ${isEarlyBasicCourse_(cursos[0]) ? 'checked' : ''} />
+              <span>Incluir apoyos visuales (iconos en conceptos, relaciones y opciones)</span>
+            </label>
+            <span class="form-hint">Ideal para 1° a 6° Básico en todas las asignaturas (Lenguaje, Ciencias, Historia, Inglés, Matemática): asocia cada concepto con un icono visual o imagen.</span>
+            <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+            <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">
               <input id="cfgModoMatematico" type="checkbox" ${isStemSubject_(defaultAsig) ? 'checked' : ''} />
               <span>Activar notación matemática (fracciones, raíces, potencias) y figuras geométricas visuales</span>
             </label>
@@ -582,6 +588,14 @@ window.TeacherModule = (function () {
       });
     }
 
+    const selCurso = document.getElementById('cfgCurso');
+    const chkVisual = document.getElementById('cfgApoyosVisuales');
+    if (selCurso && chkVisual) {
+      selCurso.addEventListener('change', function () {
+        chkVisual.checked = isEarlyBasicCourse_(selCurso.value);
+      });
+    }
+
     document.getElementById('evalConfigForm').addEventListener('submit', async function (ev) {
       ev.preventDefault();
       const tiposItem = Array.from(document.querySelectorAll('input[name="tiposItem"]:checked')).map(function (el) { return el.value; });
@@ -594,6 +608,7 @@ window.TeacherModule = (function () {
       const valorDecimas = ofreceDecimas ? (parseFloat(document.getElementById('cfgValorDecimas').value) || 0.2) : 0;
       const modoConcentracion = Boolean(document.getElementById('cfgModoConcentracion').checked);
       const modoMatematico = Boolean(document.getElementById('cfgModoMatematico').checked);
+      const apoyosVisuales = Boolean(document.getElementById('cfgApoyosVisuales').checked);
 
       try {
         const res = await window.API.post('generate_evaluation_ai', {
@@ -608,6 +623,7 @@ window.TeacherModule = (function () {
           valorDecimas: valorDecimas,
           modoConcentracion: modoConcentracion,
           modoMatematico: modoMatematico,
+          apoyosVisuales: apoyosVisuales,
           tiposItem: tiposItem,
           textoGuia: state.extractedText
         }, { loadingText: 'Generando ítems y retroalimentaciones desde su guía...' });
@@ -726,6 +742,10 @@ window.TeacherModule = (function () {
     return s.indexOf('matem') !== -1 || s.indexOf('geometr') !== -1 || s.indexOf('físic') !== -1 || s.indexOf('fisic') !== -1 || s.indexOf('químic') !== -1 || s.indexOf('quimic') !== -1;
   }
 
+  function isEarlyBasicCourse_(curso) {
+    return /([1-6]°\s*b[aá]sico)/i.test(String(curso || ''));
+  }
+
   function renderReadonlyItemCard_(q, idx) {
     const esc = window.API.escapeHtml;
     const typeLabel = window.APP_CONFIG.ITEM_TYPE_LABELS[q.tipo] || q.tipo;
@@ -755,9 +775,12 @@ window.TeacherModule = (function () {
               <thead><tr><th>ID</th><th>Concepto</th><th>Definición correspondiente</th><th>Retroalimentación</th></tr></thead>
               <tbody>
                 ${(q.pares || []).map(function (p) {
+                  const vis = (p.imagen && String(p.imagen).startsWith('data:image/'))
+                    ? `<img src="${esc(p.imagen)}" alt="" style="width:28px;height:28px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px;" />`
+                    : (p.icono ? `<span style="font-size:1.2rem;margin-right:6px;">${esc(p.icono)}</span>` : '');
                   return `<tr>
                     <td><code>${esc(p.opt_id)}</code></td>
-                    <td><strong>${esc(p.concepto)}</strong></td>
+                    <td>${vis}<strong>${esc(p.concepto)}</strong></td>
                     <td>${esc(p.definicion)}</td>
                     <td style="font-size:0.82rem;">Acierto: ${esc(p.feedback_acierto)}<br/>Error: ${esc(p.feedback_error)}</td>
                   </tr>`;
@@ -853,7 +876,17 @@ window.TeacherModule = (function () {
             ${(q.pares || []).map(function (p, pIdx) {
               return `
                 <div class="review-option-row">
-                  <div style="margin-bottom:6px;"><code>${esc(p.opt_id)}</code></div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <code>${esc(p.opt_id)}</code>
+                      <input type="text" class="form-control edit-pair-icon" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.icono || '')}" placeholder="Icono (ej: 🌱)" style="width:92px;padding:4px 8px;" />
+                      ${(p.imagen && String(p.imagen).startsWith('data:image/')) ? `<img src="${esc(p.imagen)}" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:6px;" />` : ''}
+                    </div>
+                    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                      Subir imagen
+                      <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden input-upload-pair-img" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" />
+                    </label>
+                  </div>
                   <div class="form-grid-2">
                     <input type="text" class="form-control edit-pair-concept" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.concepto)}" placeholder="Concepto" />
                     <input type="text" class="form-control edit-pair-def" data-qid="${esc(q.q_id)}" data-pidx="${pIdx}" value="${esc(p.definicion)}" placeholder="Definición" />
@@ -1083,6 +1116,32 @@ window.TeacherModule = (function () {
       });
     });
 
+    document.querySelectorAll('.edit-pair-icon').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const q = findQ(el.getAttribute('data-qid'));
+        const idx = parseInt(el.getAttribute('data-pidx'), 10);
+        if (q && q.pares[idx]) q.pares[idx].icono = el.value.trim();
+      });
+    });
+
+    document.querySelectorAll('.input-upload-pair-img').forEach(function (inp) {
+      inp.addEventListener('change', async function () {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        const q = findQ(inp.getAttribute('data-qid'));
+        const idx = parseInt(inp.getAttribute('data-pidx'), 10);
+        if (!q || !q.pares[idx]) return;
+        try {
+          const dataUrl = await window.API.compressImageFile(file, 220);
+          q.pares[idx].imagen = dataUrl;
+          window.API.toast('Imagen agregada al concepto.', 'success');
+          renderWizardStep3();
+        } catch (err) {
+          window.API.toast(err.message, 'error');
+        }
+      });
+    });
+
     document.querySelectorAll('.edit-pair-concept').forEach(function (el) {
       el.addEventListener('input', function () {
         const q = findQ(el.getAttribute('data-qid'));
@@ -1138,6 +1197,7 @@ window.TeacherModule = (function () {
         tipo: current.tipo,
         q_id: qId,
         modoMatematico: Boolean(inc.modo_matematico || isStemSubject_(state.draft.asignatura)),
+        apoyosVisuales: Boolean(inc.apoyos_visuales || isEarlyBasicCourse_(state.draft.curso)),
         textoGuia: state.extractedText,
         enunciadosExistentes: enunciadosExistentes,
         opcionesExistentes: opcionesExistentes
