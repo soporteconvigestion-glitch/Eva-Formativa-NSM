@@ -312,17 +312,25 @@ window.StudentModule = (function () {
       avatarBtn.textContent = state.activeAvatar;
       avatarBtn.className = 'student-avatar-btn frame-' + (state.activeFrame || 'default');
     }
+    const ptsEl = document.getElementById('topHudPts');
+    if (ptsEl) ptsEl.textContent = (state.stats.puntaje_total || 0) + ' pts';
+    const goldEl = document.getElementById('topHudGold');
+    if (goldEl) goldEl.textContent = String(state.stats.medallas_oro || 0);
+    updateBottomNavUI();
+  }
 
-    const btnSkin = document.getElementById('btnInclusiveSkin');
-    if (btnSkin) {
-      btnSkin.setAttribute('aria-pressed', isInclusive() ? 'true' : 'false');
-      btnSkin.textContent = isInclusive() ? 'Inclusiva: ON' : 'Inclusiva';
-    }
-    const btnStress = document.getElementById('btnToggleStressors');
-    if (btnStress) {
-      btnStress.classList.toggle('hidden', !isInclusive());
-      btnStress.textContent = state.hideStressors ? 'Sin rachas' : 'Ver rachas';
-    }
+  function updateBottomNavUI() {
+    const nav = document.getElementById('studentBottomNav');
+    if (!nav) return;
+    // Ocultar barra inferior durante el cuestionario activo para cero distracciones
+    nav.classList.toggle('hidden', state.view === 'play');
+    nav.querySelectorAll('.student-bnav-btn').forEach(function (btn) {
+      const tab = btn.getAttribute('data-bnav');
+      const isAct = (tab === 'lobby' && (state.view === 'lobby' || state.view === 'summary' || state.view === 'focus_reset')) ||
+        (tab === 'customize' && state.view === 'customize') ||
+        (tab === 'settings' && state.view === 'settings');
+      btn.classList.toggle('active', isAct);
+    });
   }
 
   function persistProfileSilent() {
@@ -462,25 +470,35 @@ window.StudentModule = (function () {
         <div class="student-shell">
           <header class="student-topbar">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <button id="btnOpenCustomize" type="button" class="student-avatar-btn" title="Personalizar avatar y skin">${esc(state.activeAvatar)}</button>
+              <button id="btnOpenCustomize" type="button" class="student-avatar-btn frame-${esc(state.activeFrame)}" title="Mis Premios y Avatar">${esc(state.activeAvatar)}</button>
               <div class="student-user-meta">
                 <span class="student-user-name">${esc(s.nombre)}</span>
                 <span class="student-user-course">${esc(s.curso || 'Sin curso')}</span>
               </div>
             </div>
             <div class="student-top-actions">
-              <button id="btnInclusiveSkin" type="button" class="inclusive-toggle" aria-pressed="${isInclusive() ? 'true' : 'false'}">
-                ${isInclusive() ? 'Inclusiva: ON' : 'Inclusiva'}
-              </button>
-              <button id="btnToggleStressors" type="button" class="inclusive-toggle ${isInclusive() ? '' : 'hidden'}">
-                ${state.hideStressors ? 'Sin rachas' : 'Ver rachas'}
-              </button>
-              <button id="btnStudentLogout" type="button" class="btn btn-outline btn-sm">Salir</button>
+              <span class="badge badge-warning" style="font-size:0.8rem;">🏆 <span id="topHudPts">${state.stats.puntaje_total || 0} pts</span></span>
+              <span class="badge badge-info" style="font-size:0.8rem;">🥇 <span id="topHudGold">${state.stats.medallas_oro || 0}</span></span>
             </div>
           </header>
 
           <main id="studentMain"></main>
         </div>
+
+        <nav id="studentBottomNav" class="student-bottom-nav" role="tablist" aria-label="Navegación principal">
+          <button type="button" class="student-bnav-btn active" data-bnav="lobby">
+            <span class="bnav-ico">🗺️</span>
+            <span>Mi Camino</span>
+          </button>
+          <button type="button" class="student-bnav-btn" data-bnav="customize">
+            <span class="bnav-ico">🎁</span>
+            <span>Premios</span>
+          </button>
+          <button type="button" class="student-bnav-btn" data-bnav="settings">
+            <span class="bnav-ico">⚙️</span>
+            <span>Ajustes</span>
+          </button>
+        </nav>
       </div>
     `;
 
@@ -491,11 +509,15 @@ window.StudentModule = (function () {
       }
       renderCustomize();
     });
-    document.getElementById('btnInclusiveSkin').addEventListener('click', toggleInclusiveSkin);
-    document.getElementById('btnToggleStressors').addEventListener('click', toggleHideStressors);
-    document.getElementById('btnStudentLogout').addEventListener('click', function () {
-      detachFocusGuard();
-      window.AuthModule.logout();
+
+    document.querySelectorAll('.student-bnav-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.view === 'play') return;
+        const tab = btn.getAttribute('data-bnav');
+        if (tab === 'lobby') renderLobby();
+        else if (tab === 'customize') renderCustomize();
+        else if (tab === 'settings') renderSettings();
+      });
     });
   }
 
@@ -588,6 +610,7 @@ window.StudentModule = (function () {
   }
 
   function renderFocusResetScreen_(evalId, titulo) {
+    updateBottomNavUI();
     const main = document.getElementById('studentMain');
     const esc = window.API.escapeHtml;
     if (!main) return;
@@ -623,9 +646,9 @@ window.StudentModule = (function () {
 
   function renderLobby() {
     state.view = 'lobby';
+    updateTopBarUI();
     const main = document.getElementById('studentMain');
     const esc = window.API.escapeHtml;
-    const st = state.stats;
 
     const subjects = ['TODAS'];
     state.evaluations.forEach(function (ev) {
@@ -638,56 +661,18 @@ window.StudentModule = (function () {
       ? state.evaluations
       : state.evaluations.filter(function (ev) { return ev.asignatura === state.selectedSubject; });
 
-    const nextReward = getNextLockedReward_(st);
-
     main.innerHTML = `
-      <div class="reward-banner-bar">
-        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-          <span class="reward-pill">🏆 ${st.puntaje_total || 0} pts</span>
-          <span class="reward-pill">🥇 ${st.medallas_oro}</span>
-          <span class="reward-pill">🥈 ${st.medallas_plata}</span>
-          <span class="reward-pill">⭐ ${st.estrellas_totales}</span>
-          ${st.decimas_totales > 0 ? `<span class="decimas-tag">+${st.decimas_totales} décimas</span>` : ''}
-        </div>
-        <button id="btnGoCustomize" type="button" class="btn btn-outline btn-sm">Premios y Skins</button>
-      </div>
-
-      ${nextReward ? `
-        <div class="next-unlock-card">
-          <div>
-            🎁 <strong>Próximo premio sorpresa:</strong> ${esc(nextReward.kind)} <em>${esc(nextReward.label)}</em>
-          </div>
-          <div style="margin-top:4px;opacity:0.9;">
-            ${nextReward.type === 'first'
-              ? '¡Completa tu primer cuestionario para desbloquear tu primer premio al instante!'
-              : ('Te faltan <strong>' + nextReward.missingPts + ' puntos</strong> (meta: ' + nextReward.target + ' pts acumulados)')}
-          </div>
-          ${nextReward.type === 'points' ? `
-            <div class="game-progress-track" style="height:8px;margin:8px 0 0;">
-              <div class="game-progress-fill" style="width:${nextReward.progressPct}%"></div>
-            </div>
-          ` : ''}
-        </div>
-      ` : ''}
-
-      <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div>
-          <h2 style="margin:0;font-size:1.25rem;">Mapa de tus desafíos</h2>
-          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.84;">Avanza por el camino, gana medallas y desbloquea premios.</p>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div class="view-mode-switch" role="tablist">
-            <button type="button" class="view-mode-btn ${state.lobbyDisplayMode === 'map' ? 'active' : ''}" data-lmode="map">🗺️ Mapa</button>
-            <button type="button" class="view-mode-btn ${state.lobbyDisplayMode === 'list' ? 'active' : ''}" data-lmode="list">📋 Lista</button>
-          </div>
-          <button id="btnRefreshStudent" type="button" class="btn btn-outline btn-sm">↻</button>
-        </div>
-      </div>
-
-      <div class="chip-filter-bar">
-        ${subjects.map(function (asig) {
-          return `<button type="button" class="chip-filter ${state.selectedSubject === asig ? 'active' : ''}" data-asig="${esc(asig)}">${esc(asig)}</button>`;
-        }).join('')}
+      <div class="student-filter-row">
+        <select id="studentSubjectSelect" class="student-filter-select" aria-label="Filtrar por asignatura">
+          ${subjects.map(function (asig) {
+            const label = asig === 'TODAS' ? ('Todas las asignaturas (' + state.evaluations.length + ')') : asig;
+            return `<option value="${esc(asig)}" ${state.selectedSubject === asig ? 'selected' : ''}>${esc(label)}</option>`;
+          }).join('')}
+        </select>
+        <button id="btnToggleLobbyMode" type="button" class="btn btn-outline btn-sm">
+          ${state.lobbyDisplayMode === 'map' ? '📋 Lista' : '🗺️ Mapa'}
+        </button>
+        <button id="btnRefreshStudent" type="button" class="btn btn-outline btn-sm" title="Actualizar">↻</button>
       </div>
 
       ${filtered.length === 0 ? `
@@ -701,20 +686,15 @@ window.StudentModule = (function () {
     `;
 
     document.getElementById('btnRefreshStudent').addEventListener('click', loadStudentData);
-    document.getElementById('btnGoCustomize').addEventListener('click', renderCustomize);
-    main.querySelectorAll('.view-mode-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        state.lobbyDisplayMode = btn.getAttribute('data-lmode');
-        localStorage.setItem('efg_lobby_mode', state.lobbyDisplayMode);
-        renderLobby();
-      });
+    document.getElementById('studentSubjectSelect').addEventListener('change', function (ev) {
+      state.selectedSubject = ev.target.value;
+      state.selectedMapEvalId = null;
+      renderLobby();
     });
-    main.querySelectorAll('.chip-filter').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        state.selectedSubject = btn.getAttribute('data-asig');
-        state.selectedMapEvalId = null;
-        renderLobby();
-      });
+    document.getElementById('btnToggleLobbyMode').addEventListener('click', function () {
+      state.lobbyDisplayMode = state.lobbyDisplayMode === 'map' ? 'list' : 'map';
+      localStorage.setItem('efg_lobby_mode', state.lobbyDisplayMode);
+      renderLobby();
     });
     main.querySelectorAll('.map-station').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -870,25 +850,40 @@ window.StudentModule = (function () {
 
   function renderCustomize() {
     state.view = 'customize';
+    updateTopBarUI();
     const main = document.getElementById('studentMain');
     const esc = window.API.escapeHtml;
     const st = state.stats;
+    const nextReward = getNextLockedReward_(st);
 
     main.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
-        <div>
-          <h2 style="margin:0;font-size:1.25rem;">Personaliza tu perfil</h2>
-          <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.84;">Juega y gana estrellas o medallas para desbloquear todo.</p>
-        </div>
-        <button id="btnBackLobbyFromCustom" type="button" class="btn btn-outline btn-sm">← Volver</button>
+      <div style="margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.2rem;">Mis Premios y Personalización</h2>
+        <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.82;">Gana puntos y medallas para desbloquear nuevos avatares, marcos y skins.</p>
       </div>
+
+      ${nextReward ? `
+        <div class="next-unlock-card">
+          <div>🎯 <strong>Próximo premio sorpresa:</strong> ${esc(nextReward.kind)} <em>${esc(nextReward.label)}</em></div>
+          <div style="margin-top:4px;opacity:0.9;">
+            ${nextReward.type === 'first'
+              ? '¡Completa tu primer cuestionario para desbloquear tu primer premio al instante!'
+              : ('Te faltan <strong>' + nextReward.missingPts + ' puntos</strong> (meta: ' + nextReward.target + ' pts acumulados)')}
+          </div>
+          ${nextReward.type === 'points' ? `
+            <div class="game-progress-track" style="height:8px;margin:8px 0 0;">
+              <div class="game-progress-fill" style="width:${nextReward.progressPct}%"></div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
 
       <div class="reward-banner-bar">
         <span class="reward-pill">🏆 ${st.puntaje_total || 0} pts</span>
-        <span class="reward-pill">🥇 Oro: ${st.medallas_oro}</span>
-        <span class="reward-pill">🥈 Plata: ${st.medallas_plata}</span>
-        <span class="reward-pill">⭐ Estrellas: ${st.estrellas_totales}</span>
-        <span class="reward-pill">✅ Completados: ${st.completadas}</span>
+        <span class="reward-pill">🥇 ${st.medallas_oro}</span>
+        <span class="reward-pill">🥈 ${st.medallas_plata}</span>
+        <span class="reward-pill">⭐ ${st.estrellas_totales}</span>
+        ${st.decimas_totales > 0 ? `<span class="decimas-tag">+${st.decimas_totales} déc.</span>` : ''}
       </div>
 
       <section class="student-lobby-card">
@@ -943,7 +938,8 @@ window.StudentModule = (function () {
       </section>
     `;
 
-    document.getElementById('btnBackLobbyFromCustom').addEventListener('click', renderLobby);
+    const backCustomBtn = document.getElementById('btnBackLobbyFromCustom');
+    if (backCustomBtn) backCustomBtn.addEventListener('click', renderLobby);
 
     main.querySelectorAll('[data-avatar]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -986,6 +982,62 @@ window.StudentModule = (function () {
         window.API.toast('Skin activada correctamente.', 'success');
         renderCustomize();
       });
+    });
+  }
+
+  /* ==========================================================================
+   * AJUSTES Y ACCESIBILIDAD (Skin Inclusiva, Ocultar rachas, Cuenta)
+   * ========================================================================== */
+
+  function renderSettings() {
+    state.view = 'settings';
+    updateTopBarUI();
+    const main = document.getElementById('studentMain');
+    const esc = window.API.escapeHtml;
+
+    main.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.2rem;">Ajustes y Accesibilidad</h2>
+        <p style="margin:2px 0 0;font-size:0.84rem;opacity:0.82;">Adapta la plataforma para que te resulte más cómoda al estudiar.</p>
+      </div>
+
+      <section class="student-lobby-card">
+        <label class="settings-row">
+          <div>
+            <div style="font-weight:700;font-size:0.94rem;">Skin Inclusiva (alta legibilidad)</div>
+            <div style="font-size:0.8rem;opacity:0.8;">Fondo crema suave, interlineado amplio, sin animaciones bruscas ni sonidos.</div>
+          </div>
+          <input id="chkSettingsInclusive" type="checkbox" ${isInclusive() ? 'checked' : ''} />
+        </label>
+
+        <label class="settings-row">
+          <div>
+            <div style="font-weight:700;font-size:0.94rem;">Ocultar rachas y contadores de presión</div>
+            <div style="font-size:0.8rem;opacity:0.8;">Oculta el contador de racha durante las preguntas.</div>
+          </div>
+          <input id="chkSettingsHideStress" type="checkbox" ${state.hideStressors ? 'checked' : ''} />
+        </label>
+      </section>
+
+      <section class="student-lobby-card">
+        <div style="font-size:0.8rem;opacity:0.75;">Cuenta institucional</div>
+        <div style="font-weight:700;font-size:0.95rem;margin:2px 0 4px;">${esc(state.session.nombre)}</div>
+        <div style="font-size:0.84rem;opacity:0.82;margin-bottom:14px;">${esc(state.session.correo)} · ${esc(state.session.curso || '')}</div>
+        <button id="btnSettingsLogout" type="button" class="btn btn-danger btn-block">Cerrar sesión</button>
+      </section>
+    `;
+
+    document.getElementById('chkSettingsInclusive').addEventListener('change', function () {
+      toggleInclusiveSkin();
+      renderSettings();
+    });
+    document.getElementById('chkSettingsHideStress').addEventListener('change', function () {
+      toggleHideStressors();
+      renderSettings();
+    });
+    document.getElementById('btnSettingsLogout').addEventListener('click', function () {
+      detachFocusGuard();
+      window.AuthModule.logout();
     });
   }
 
@@ -1075,6 +1127,7 @@ window.StudentModule = (function () {
   }
 
   function renderPlay() {
+    updateBottomNavUI();
     const main = document.getElementById('studentMain');
     const g = state.game;
     const item = g.questions[g.index];
@@ -1539,6 +1592,7 @@ window.StudentModule = (function () {
 
   function renderSummary() {
     state.view = 'summary';
+    updateTopBarUI();
     const main = document.getElementById('studentMain');
     const sum = state.lastSummary;
     const esc = window.API.escapeHtml;
