@@ -507,3 +507,33 @@ table.data-table tbody tr:hover {
   background: #1E3A5F;
   color: #FFFFFF;
 }
+
+/* Clases vectoriales compartidas de EscenaEscolar */
+.ee-stroke { stroke: #1e293b; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ee-thin { stroke: #1e293b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ee-no-fill { fill: none !important; }
+.ee-keep-black { fill: #1e293b; }
+.ee-inline-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+
+/* Modal pantalla completa para EscenaEscolar embebido en Panel Docente */
+.escena-embed-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.78);
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.escena-embed-frame {
+  width: 100%;
+  height: 100%;
+  max-width: 1360px;
+  max-height: 92vh;
+  border: none;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}

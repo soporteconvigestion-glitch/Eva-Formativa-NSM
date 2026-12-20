@@ -779,7 +779,7 @@ window.TeacherModule = (function () {
                 ${(q.pares || []).map(function (p) {
                   const vis = (p.imagen && String(p.imagen).startsWith('data:image/'))
                     ? `<img src="${esc(p.imagen)}" alt="" style="width:28px;height:28px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px;" />`
-                    : (p.icono ? `<span style="font-size:1.2rem;margin-right:6px;">${esc(p.icono)}</span>` : '');
+                    : (p.icono ? `<span style="margin-right:6px;">${window.API.renderVisualIconHtml(p.icono, 26)}</span>` : '');
                   return `<tr>
                     <td><code>${esc(p.opt_id)}</code></td>
                     <td>${vis}<strong>${esc(p.concepto)}</strong></td>
@@ -852,13 +852,14 @@ window.TeacherModule = (function () {
           <label class="form-label">Figura geométrica o imagen de apoyo (opcional)</label>
           ${window.API.renderFigureHtml(q) || '<p style="margin:0 0 8px;font-size:0.84rem;color:var(--text-muted);">Este ítem no tiene figura adjunta.</p>'}
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm btn-open-escena" data-qid="${esc(q.q_id)}">🎨 Dibujar en EscenaEscolar</button>
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
               Subir imagen propia (GeoGebra / guía)
               <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden input-upload-fig" data-qid="${esc(q.q_id)}" />
             </label>
             ${(q.figura_svg || q.figura_imagen) ? `<button type="button" class="btn btn-danger btn-sm btn-clear-fig" data-qid="${esc(q.q_id)}">Quitar figura</button>` : ''}
           </div>
-          <span class="form-hint">Se comprime automáticamente para cargar rápido en el celular del estudiante sin consumir IA.</span>
+          <span class="form-hint">Puede crear láminas vectoriales en 1 clic con EscenaEscolar (14 categorías y 12 plantillas) o subir una imagen desde su computador.</span>
         </div>
 
         <div class="form-grid-2">
@@ -1024,6 +1025,14 @@ window.TeacherModule = (function () {
         target.focus();
         target.setSelectionRange(start + snippet.length, start + snippet.length);
         target.dispatchEvent(new Event('input'));
+      });
+    });
+
+    // Abrir editor vectorial EscenaEscolar embebido (0 descargas, inserción en 1 clic)
+    document.querySelectorAll('.btn-open-escena').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const q = findQ(btn.getAttribute('data-qid'));
+        if (q) openEscenaEscolarModal_(q);
       });
     });
 
@@ -1516,6 +1525,37 @@ window.TeacherModule = (function () {
    * VISTA PREVIA EN TELÉFONO (SIMULADOR COMO ESTUDIANTE — 0 TOKENS / 0 INTENTOS)
    * ========================================================================== */
 
+  function openEscenaEscolarModal_(targetQuestion) {
+    const existing = document.getElementById('escenaEmbedOverlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'escenaEmbedOverlay';
+    overlay.className = 'escena-embed-overlay';
+    overlay.innerHTML = `<iframe class="escena-embed-frame" src="./escenaescolar.html?embed=1" title="EscenaEscolar — Editor de dibujos"></iframe>`;
+    document.body.appendChild(overlay);
+
+    function onMsg(ev) {
+      if (!ev || !ev.data || typeof ev.data !== 'object') return;
+      if (ev.data.type === 'ESCENA_INSERT_SVG' && ev.data.svg) {
+        targetQuestion.figura_svg = window.API.sanitizeSvg(ev.data.svg);
+        targetQuestion.figura_imagen = '';
+        cleanup();
+        window.API.toast('Dibujo de EscenaEscolar insertado en el ítem.', 'success');
+        renderWizardStep3();
+      } else if (ev.data.type === 'ESCENA_CLOSE') {
+        cleanup();
+      }
+    }
+
+    function cleanup() {
+      window.removeEventListener('message', onMsg);
+      overlay.remove();
+    }
+
+    window.addEventListener('message', onMsg);
+  }
+
   function openPhonePreviewModal(evalObj) {
     const preguntas = (evalObj && evalObj.mazo && Array.isArray(evalObj.mazo.preguntas)) ? evalObj.mazo.preguntas : [];
     if (preguntas.length === 0) {
@@ -1537,7 +1577,7 @@ window.TeacherModule = (function () {
         bodyItemsHtml = (q.pares || []).map(function (p, i) {
           const vis = (p.imagen && String(p.imagen).startsWith('data:image/'))
             ? `<img src="${esc(p.imagen)}" alt="" style="width:28px;height:28px;border-radius:6px;object-fit:cover;" />`
-            : (p.icono ? `<span style="font-size:1.25rem;">${esc(p.icono)}</span>` : '');
+            : (p.icono ? window.API.renderVisualIconHtml(p.icono, 28) : '');
           return `
             <div class="phone-preview-opt ${revealAnswers ? 'reveal-ok' : ''}">
               ${vis}
@@ -1550,7 +1590,7 @@ window.TeacherModule = (function () {
         }).join('');
       } else {
         bodyItemsHtml = (q.opciones || []).map(function (o) {
-          const ico = o.icono ? `<span style="font-size:1.15rem;">${esc(o.icono)}</span>` : '';
+          const ico = o.icono ? window.API.renderVisualIconHtml(o.icono, 24) : '';
           return `
             <div class="phone-preview-opt ${revealAnswers && o.es_correcta ? 'reveal-ok' : ''}">
               <span>${revealAnswers && o.es_correcta ? '✓' : '○'}</span>

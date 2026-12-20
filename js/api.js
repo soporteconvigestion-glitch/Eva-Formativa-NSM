@@ -165,6 +165,16 @@ window.API = (function () {
       .trim();
   }
 
+  function renderVisualIconHtml(rawIcon, sizePx) {
+    const str = String(rawIcon || '').trim();
+    if (!str) return '';
+    if (typeof window.renderEscenaIconSvg === 'function') {
+      const svg = window.renderEscenaIconSvg(str, sizePx || 30);
+      if (svg) return svg;
+    }
+    return '<span class="opt-visual-icon">' + escapeHtml(str) + '</span>';
+  }
+
   function renderFigureHtml(q) {
     if (!q) return '';
     if (q.figura_imagen && String(q.figura_imagen).startsWith('data:image/')) {
@@ -218,6 +228,7 @@ window.API = (function () {
     printHtml: printHtml,
     renderMath: renderMath,
     sanitizeSvg: sanitizeSvg,
+    renderVisualIconHtml: renderVisualIconHtml,
     renderFigureHtml: renderFigureHtml,
     compressImageFile: compressImageFile
   };

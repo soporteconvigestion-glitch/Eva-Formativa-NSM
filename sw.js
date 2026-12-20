@@ -1,8 +1,9 @@
-const CACHE_NAME = 'eval-formativa-v15';
+const CACHE_NAME = 'eval-formativa-v16';
 const APP_SHELL = [
   './',
   './index.html',
   './docente.html',
+  './escenaescolar.html',
   './manifest.json',
   './icons/icon.svg',
   './css/base.css',
@@ -10,6 +11,7 @@ const APP_SHELL = [
   './css/teacher.css',
   './css/print.css',
   './js/config.js',
+  './js/escena_library.js',
   './js/api.js',
   './js/auth.js',
   './js/student.js',

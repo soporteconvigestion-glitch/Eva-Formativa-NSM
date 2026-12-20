@@ -1238,7 +1238,7 @@ window.StudentModule = (function () {
         <div class="chip-bank">
           ${item.shuffledOptions.map(function (opt) {
             const isUsed = g.blankSlots.indexOf(opt.opt_id) !== -1;
-            const iconHtml = opt.icono ? `<span class="opt-visual-icon" style="margin-right:5px;">${esc(opt.icono)}</span>` : '';
+            const iconHtml = opt.icono ? `<span style="margin-right:5px;">${window.API.renderVisualIconHtml(opt.icono, 24)}</span>` : '';
             return `<button type="button" class="chip-token ${isUsed ? 'used' : ''}" data-chip-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>${iconHtml}${esc(opt.texto)}</button>`;
           }).join('')}
         </div>
@@ -1265,7 +1265,7 @@ window.StudentModule = (function () {
               const badgeClass = num ? (' pair-badge-' + (((num - 1) % 4) + 1)) : '';
               const visualHtml = (p.imagen && String(p.imagen).startsWith('data:image/'))
                 ? `<span class="match-icon-box"><img src="${esc(p.imagen)}" alt="" /></span>`
-                : (p.icono ? `<span class="match-icon-box">${esc(p.icono)}</span>` : '');
+                : (p.icono ? `<span class="match-icon-box">${window.API.renderVisualIconHtml(p.icono, 30)}</span>` : '');
               return `
                 <button type="button" class="match-item ${isActive ? 'active' : ''} ${num ? 'paired' : ''}${colorClass}" data-concept-id="${esc(p.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
                   <span style="display:flex;align-items:center;gap:10px;min-width:0;">
@@ -1309,7 +1309,7 @@ window.StudentModule = (function () {
             if (opt.es_correcta) stateClass = 'correct';
             else if (isSelected && !opt.es_correcta) stateClass = 'wrong';
           }
-          const iconHtml = opt.icono ? `<span class="opt-visual-icon">${esc(opt.icono)}</span>` : '';
+          const iconHtml = opt.icono ? window.API.renderVisualIconHtml(opt.icono, 26) : '';
           return `
             <button type="button" class="option-btn ${stateClass}" data-opt-id="${esc(opt.opt_id)}" ${g.answeredCurrent ? 'disabled' : ''}>
               <span class="option-check">${isSelected ? '✓' : ''}</span>
