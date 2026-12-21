@@ -15,6 +15,8 @@ window.TeacherModule = (function () {
     sourceType: 'upload', // 'upload' | 'drive' | 'text'
     extractedText: '',
     extractStats: null,
+    uploadedPdfBase64: '',
+    uploadedPdfName: '',
     draft: null, // { eval_id, version, estado, curso, asignatura, titulo, puntos_acierto, penalizacion_error, mazo, validacion }
     editingQId: null,
     evaluations: [],
@@ -348,13 +350,19 @@ window.TeacherModule = (function () {
           `}
         </div>
 
-        ${state.extractedText ? `
+        ${(state.extractedText || state.uploadedPdfBase64) ? `
           <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
+            ${state.uploadedPdfBase64 ? `
+              <div class="alert alert-success" style="margin-bottom:12px;">
+                <strong>📄 PDF multimodal cargado (${esc(state.uploadedPdfName)}):</strong>
+                Gemini leerá visualmente todas las páginas, fórmulas matemáticas y figuras geométricas de este PDF. Además podrá recortar cualquier dibujo exacto en el Paso 3.
+              </div>
+            ` : ''}
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <strong>Texto listo para generar la evaluación</strong>
+              <strong>Texto complementario extraído ${state.uploadedPdfBase64 ? '(opcional)' : 'listo para generar'}</strong>
               ${state.extractStats ? `<span class="badge badge-success">${state.extractStats.wordCount} palabras · ${state.extractStats.charCount} caracteres</span>` : ''}
             </div>
-            <textarea id="extractedPreview" class="form-textarea" style="min-height:140px;">${esc(state.extractedText)}</textarea>
+            <textarea id="extractedPreview" class="form-textarea" style="min-height:120px;" placeholder="Si su PDF contiene solo figuras o ecuaciones escaneadas, puede continuar directamente sin texto aquí.">${esc(state.extractedText)}</textarea>
             <div style="display:flex;justify-content:flex-end;margin-top:12px;">
               <button id="btnGoStep2" type="button" class="btn btn-accent btn-lg">Continuar al Paso 2 →</button>
             </div>
@@ -381,6 +389,15 @@ window.TeacherModule = (function () {
         }
         const reader = new FileReader();
         reader.onload = async function () {
+          const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+          if (isPdf && file.size <= 6 * 1024 * 1024) {
+            state.uploadedPdfBase64 = reader.result;
+            state.uploadedPdfName = file.name;
+          } else {
+            state.uploadedPdfBase64 = '';
+            state.uploadedPdfName = '';
+          }
+
           try {
             const res = await window.API.post('extract_guide_text', {
               sourceType: 'upload',
@@ -388,13 +405,21 @@ window.TeacherModule = (function () {
               fileName: file.name,
               mimeType: file.type,
               fileBase64: reader.result
-            }, { loadingText: 'Extrayendo texto limpio del documento...' });
+            }, { loadingText: isPdf ? 'Preparando PDF multimodal y texto de apoyo...' : 'Extrayendo texto limpio del documento...' });
             state.extractedText = res.text;
             state.extractStats = res;
-            window.API.toast('Texto extraído correctamente.', 'success');
+            window.API.toast(isPdf ? 'PDF cargado con lectura visual directa + texto.' : 'Texto extraído correctamente.', 'success');
             renderWizardStep1();
           } catch (err) {
-            window.API.toast(err.message, 'error');
+            if (state.uploadedPdfBase64) {
+              // PDF con imágenes/ecuaciones escaneadas: continuar igualmente en modo multimodal
+              state.extractedText = '';
+              state.extractStats = null;
+              window.API.toast('PDF cargado en modo visual directo (Gemini leerá sus fórmulas y figuras).', 'success');
+              renderWizardStep1();
+            } else {
+              window.API.toast(err.message, 'error');
+            }
           }
         };
         reader.readAsDataURL(file);
@@ -448,8 +473,8 @@ window.TeacherModule = (function () {
       btnGo2.addEventListener('click', function () {
         const preview = document.getElementById('extractedPreview');
         if (preview) state.extractedText = preview.value.trim();
-        if (state.extractedText.length < 40) {
-          window.API.toast('El texto debe tener al menos 40 caracteres.', 'warning');
+        if (!state.uploadedPdfBase64 && state.extractedText.length < 40) {
+          window.API.toast('El texto debe tener al menos 40 caracteres (o suba un archivo PDF).', 'warning');
           return;
         }
         state.wizardStep = 2;
@@ -626,8 +651,9 @@ window.TeacherModule = (function () {
           modoMatematico: modoMatematico,
           apoyosVisuales: apoyosVisuales,
           tiposItem: tiposItem,
-          textoGuia: state.extractedText
-        }, { loadingText: 'Generando ítems y retroalimentaciones desde su guía...' });
+          textoGuia: state.extractedText,
+          pdfBase64: state.uploadedPdfBase64 || ''
+        }, { loadingText: state.uploadedPdfBase64 ? 'Analizando visualmente las páginas, fórmulas y figuras de su PDF...' : 'Generando ítems y retroalimentaciones desde su guía...' });
 
         state.draft = res;
         state.editingQId = null;
@@ -855,6 +881,7 @@ window.TeacherModule = (function () {
           <label class="form-label">Figura geométrica o imagen de apoyo (opcional)</label>
           ${window.API.renderFigureHtml(q) || '<p style="margin:0 0 8px;font-size:0.84rem;color:var(--text-muted);">Este ítem no tiene figura adjunta.</p>'}
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${state.uploadedPdfBase64 ? `<button type="button" class="btn-action-soft green btn-crop-pdf-fig" data-qid="${esc(q.q_id)}">✂️ Recortar figura de mi PDF</button>` : ''}
             <button type="button" class="btn btn-primary btn-sm btn-open-escena" data-qid="${esc(q.q_id)}">🎨 Dibujar en EscenaEscolar</button>
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
               Subir imagen propia (GeoGebra / guía)
@@ -1072,6 +1099,14 @@ window.TeacherModule = (function () {
       });
     });
 
+    // Recortar figura exacta directamente desde el PDF subido en Paso 1
+    document.querySelectorAll('.btn-crop-pdf-fig').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const q = findQ(btn.getAttribute('data-qid'));
+        if (q) openPdfCropperModal_(q);
+      });
+    });
+
     // Abrir editor vectorial EscenaEscolar embebido (0 descargas, inserción en 1 clic)
     document.querySelectorAll('.btn-open-escena').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1263,8 +1298,8 @@ window.TeacherModule = (function () {
   }
 
   async function regenerateSingleQuestion(qId) {
-    if (!state.extractedText || state.extractedText.length < 40) {
-      window.API.toast('Para regenerar con IA se requiere tener la guía cargada en el Paso 1. Puede editar el ítem manualmente sin IA.', 'warning');
+    if (!state.uploadedPdfBase64 && (!state.extractedText || state.extractedText.length < 40)) {
+      window.API.toast('Para regenerar con IA se requiere tener la guía o PDF cargado en el Paso 1. Puede editar el ítem manualmente sin IA.', 'warning');
       return;
     }
     const preguntas = state.draft.mazo.preguntas || [];
@@ -1289,6 +1324,7 @@ window.TeacherModule = (function () {
         modoMatematico: Boolean(inc.modo_matematico || isStemSubject_(state.draft.asignatura)),
         apoyosVisuales: Boolean(inc.apoyos_visuales || isEarlyBasicCourse_(state.draft.curso)),
         textoGuia: state.extractedText,
+        pdfBase64: state.uploadedPdfBase64 || '',
         enunciadosExistentes: enunciadosExistentes,
         opcionesExistentes: opcionesExistentes
       }, { loadingText: 'Regenerando únicamente este ítem...' });
@@ -1602,6 +1638,160 @@ window.TeacherModule = (function () {
   /* ==========================================================================
    * VISTA PREVIA EN TELÉFONO (SIMULADOR COMO ESTUDIANTE — 0 TOKENS / 0 INTENTOS)
    * ========================================================================== */
+
+  function openPdfCropperModal_(targetQuestion) {
+    if (!state.uploadedPdfBase64) {
+      window.API.toast('Primero suba un archivo PDF en el Paso 1.', 'warning');
+      return;
+    }
+    if (typeof window.pdfjsLib === 'undefined') {
+      window.API.toast('Cargando visor PDF, intente nuevamente en unos segundos.', 'warning');
+      return;
+    }
+
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+    const cleanB64 = state.uploadedPdfBase64.indexOf(',') !== -1
+      ? state.uploadedPdfBase64.split(',')[1]
+      : state.uploadedPdfBase64;
+    const rawBin = atob(cleanB64);
+    const bytes = new Uint8Array(rawBin.length);
+    for (let i = 0; i < rawBin.length; i++) bytes[i] = rawBin.charCodeAt(i);
+
+    window.API.openModal('Recortar figura desde tu guía PDF', `
+      <div class="pdf-crop-toolbar">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="btnPdfPrev" type="button" class="btn btn-outline btn-sm">◀ Anterior</button>
+          <span id="pdfPageLabel" style="font-size:0.86rem;font-weight:700;">Cargando PDF...</span>
+          <button id="btnPdfNext" type="button" class="btn btn-outline btn-sm">Siguiente ▶</button>
+        </div>
+        <button id="btnPdfUseCrop" type="button" class="btn btn-success btn-sm" disabled>✅ Usar este recorte</button>
+      </div>
+      <p style="margin:0 0 8px;font-size:0.82rem;color:var(--text-muted);">
+        Arrastra el mouse formando un recuadro azul sobre el dibujo o ejercicio que deseas insertar en esta pregunta.
+      </p>
+      <div class="pdf-crop-stage">
+        <div class="pdf-crop-canvas-wrap">
+          <canvas id="pdfRenderCanvas"></canvas>
+          <canvas id="pdfSelectCanvas"></canvas>
+        </div>
+      </div>
+    `);
+
+    let pdfDoc = null;
+    let pageNum = 1;
+    let cropRect = null; // { x, y, w, h } en coordenadas del canvas
+
+    async function renderPage(num) {
+      const page = await pdfDoc.getPage(num);
+      const viewport = page.getViewport({ scale: 1.5 });
+      const renderCv = document.getElementById('pdfRenderCanvas');
+      const selectCv = document.getElementById('pdfSelectCanvas');
+      if (!renderCv || !selectCv) return;
+
+      renderCv.width = viewport.width;
+      renderCv.height = viewport.height;
+      selectCv.width = viewport.width;
+      selectCv.height = viewport.height;
+
+      await page.render({ canvasContext: renderCv.getContext('2d'), viewport: viewport }).promise;
+
+      cropRect = null;
+      document.getElementById('btnPdfUseCrop').disabled = true;
+      document.getElementById('pdfPageLabel').textContent = 'Página ' + pageNum + ' de ' + pdfDoc.numPages;
+      document.getElementById('btnPdfPrev').disabled = pageNum <= 1;
+      document.getElementById('btnPdfNext').disabled = pageNum >= pdfDoc.numPages;
+    }
+
+    function drawSelectionOverlay() {
+      const selectCv = document.getElementById('pdfSelectCanvas');
+      if (!selectCv) return;
+      const ctx = selectCv.getContext('2d');
+      ctx.clearRect(0, 0, selectCv.width, selectCv.height);
+      if (!cropRect) return;
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+      ctx.strokeStyle = '#2563EB';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 5]);
+      ctx.fillRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+      ctx.strokeRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+    }
+
+    window.pdfjsLib.getDocument({ data: bytes }).promise.then(function (doc) {
+      pdfDoc = doc;
+      renderPage(1);
+
+      document.getElementById('btnPdfPrev').addEventListener('click', function () {
+        if (pageNum > 1) { pageNum -= 1; renderPage(pageNum); }
+      });
+      document.getElementById('btnPdfNext').addEventListener('click', function () {
+        if (pageNum < pdfDoc.numPages) { pageNum += 1; renderPage(pageNum); }
+      });
+
+      const selectCv = document.getElementById('pdfSelectCanvas');
+      let dragging = false;
+      let startX = 0, startY = 0;
+
+      function toCanvasCoords(ev) {
+        const rect = selectCv.getBoundingClientRect();
+        return {
+          x: (ev.clientX - rect.left) * (selectCv.width / rect.width),
+          y: (ev.clientY - rect.top) * (selectCv.height / rect.height)
+        };
+      }
+
+      selectCv.addEventListener('pointerdown', function (ev) {
+        dragging = true;
+        const p = toCanvasCoords(ev);
+        startX = p.x; startY = p.y;
+        cropRect = { x: startX, y: startY, w: 0, h: 0 };
+        selectCv.setPointerCapture(ev.pointerId);
+      });
+
+      selectCv.addEventListener('pointermove', function (ev) {
+        if (!dragging) return;
+        const p = toCanvasCoords(ev);
+        cropRect = {
+          x: Math.min(startX, p.x),
+          y: Math.min(startY, p.y),
+          w: Math.abs(p.x - startX),
+          h: Math.abs(p.y - startY)
+        };
+        drawSelectionOverlay();
+      });
+
+      selectCv.addEventListener('pointerup', function () {
+        dragging = false;
+        const valid = cropRect && cropRect.w > 24 && cropRect.h > 24;
+        document.getElementById('btnPdfUseCrop').disabled = !valid;
+      });
+
+      document.getElementById('btnPdfUseCrop').addEventListener('click', function () {
+        if (!cropRect || cropRect.w < 24 || cropRect.h < 24) return;
+        const renderCv = document.getElementById('pdfRenderCanvas');
+        const targetW = Math.min(540, Math.round(cropRect.w));
+        const scale = targetW / cropRect.w;
+        const targetH = Math.round(cropRect.h * scale);
+
+        const outCv = document.createElement('canvas');
+        outCv.width = targetW;
+        outCv.height = targetH;
+        const outCtx = outCv.getContext('2d');
+        outCtx.fillStyle = '#FFFFFF';
+        outCtx.fillRect(0, 0, targetW, targetH);
+        outCtx.drawImage(renderCv, cropRect.x, cropRect.y, cropRect.w, cropRect.h, 0, 0, targetW, targetH);
+
+        targetQuestion.figura_imagen = outCv.toDataURL('image/jpeg', 0.84);
+        targetQuestion.figura_svg = '';
+        window.API.closeModal();
+        window.API.toast('Figura recortada e insertada en el ítem.', 'success');
+        renderWizardStep3();
+      });
+    }).catch(function (err) {
+      window.API.toast('No se pudo abrir el PDF para recorte: ' + err.message, 'error');
+    });
+  }
 
   function openEscenaFigurePicker_(onSelect) {
     const lib = window.ESCENA_LIBRARY || [];
