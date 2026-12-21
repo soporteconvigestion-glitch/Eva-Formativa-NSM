@@ -1058,10 +1058,12 @@ window.StudentModule = (function () {
         return;
       }
 
-      const prepared = preguntas.map(function (q) {
+      // Barajar el orden de las preguntas, alternativas, conceptos y definiciones en cada intento
+      const prepared = shuffleArray_(preguntas).map(function (q) {
         return {
           raw: q,
           shuffledOptions: shuffleArray_(q.opciones || []),
+          shuffledConcepts: shuffleArray_(q.pares || []),
           shuffledDefs: shuffleArray_((q.pares || []).map(function (p) {
             return { opt_id: p.opt_id, definicion: p.definicion };
           }))
@@ -1248,7 +1250,8 @@ window.StudentModule = (function () {
     if (q.tipo === 'relacionar') {
       const pairNumbers = {};
       let counter = 1;
-      (q.pares || []).forEach(function (p) {
+      const conceptsList = item.shuffledConcepts || q.pares || [];
+      conceptsList.forEach(function (p) {
         if (g.matchPairs[p.opt_id]) {
           pairNumbers[p.opt_id] = counter++;
         }
@@ -1258,7 +1261,7 @@ window.StudentModule = (function () {
         <div class="match-grid">
           <div>
             <div class="match-section-label">1. Conceptos (toca uno)</div>
-            ${(q.pares || []).map(function (p) {
+            ${conceptsList.map(function (p) {
               const isActive = g.matchActiveConceptId === p.opt_id;
               const num = pairNumbers[p.opt_id];
               const colorClass = num ? (' pair-color-' + (((num - 1) % 4) + 1)) : '';
