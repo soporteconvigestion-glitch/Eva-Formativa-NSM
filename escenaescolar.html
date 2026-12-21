@@ -225,6 +225,7 @@
     <aside class="sidebar-left" id="sidebarLeft">
       <div class="tabs">
         <button class="active" data-tab="items">🧩 Figuras</button>
+        <button data-tab="lab">🧪 Lab Mat</button>
         <button data-tab="bgs">🏞️ Fondos</button>
         <button data-tab="templates">✨ Plantillas</button>
       </div>
@@ -387,6 +388,23 @@ const BACKGROUNDS = [
     let p = `<rect width="${W}" height="${H}" fill="#ffffff" class="ee-bg-fill"/><line x1="120" y1="0" x2="120" y2="${H}" stroke="#f87171" stroke-width="3"/>`;
     for(let y=100;y<H;y+=80) p+=`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#93c5fd" stroke-width="2.5"/>`;
     return p;
+  }},
+  { id:'cartesiano', name:'13. Plano cartesiano', svg:(W,H)=>{
+    let p = `<rect width="${W}" height="${H}" fill="#ffffff" class="ee-bg-fill"/>`;
+    const cx = Math.round(W/2), cy = Math.round(H/2), step = 80;
+    for(let x=cx%step;x<=W;x+=step) p+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#e2e8f0" stroke-width="2"/>`;
+    for(let y=cy%step;y<=H;y+=step) p+=`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#e2e8f0" stroke-width="2"/>`;
+    p += `<line x1="40" y1="${cy}" x2="${W-40}" y2="${cy}" stroke="#0f172a" stroke-width="4" marker-end="url(#arr-end)"/>`;
+    p += `<line x1="${cx}" y1="${H-40}" x2="${cx}" y2="40" stroke="#0f172a" stroke-width="4" marker-end="url(#arr-end)"/>`;
+    p += `<text class="ee-text-el" x="${W-55}" y="${cy-16}" font-size="34" font-weight="bold" fill="#0f172a">X</text>`;
+    p += `<text class="ee-text-el" x="${cx+18}" y="66" font-size="34" font-weight="bold" fill="#0f172a">Y</text>`;
+    return p;
+  }},
+  { id:'milimetrado', name:'14. Papel milimetrado', svg:(W,H)=>{
+    let p = `<rect width="${W}" height="${H}" fill="#ffffff" class="ee-bg-fill"/>`;
+    for(let x=0;x<=W;x+=40) p+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${x%200===0?'#94a3b8':'#e2e8f0'}" stroke-width="${x%200===0?2.5:1}"/>`;
+    for(let y=0;y<=H;y+=40) p+=`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${y%200===0?'#94a3b8':'#e2e8f0'}" stroke-width="${y%200===0?2.5:1}"/>`;
+    return p;
   }}
 ];
 
@@ -456,6 +474,24 @@ const TEMPLATES = [
   { id:'t_solar', name:'12. Sistema Solar', bg:'espacio', items:[
     { ref:'n_sol', x:260, y:620, s:3.2 }, { ref:'ci_tierra', x:780, y:620, s:1.8 },
     { ref:'ci_saturno', x:1280, y:620, s:2.3 }, { ref:'ci_cohete', x:1680, y:380, s:1.8 }
+  ]},
+  { id:'t_celula_a', name:'13. Célula Animal rotulada', bg:'blanco', items:[
+    { type:'text', text:'Estructura de la Célula Animal', x:1000, y:100, size:52 },
+    { ref:'c_celula_a', x:860, y:640, s:7.2 },
+    { type:'stamp', text:'1', x:1460, y:430 }, { type:'stamp', text:'2', x:1460, y:630 }, { type:'stamp', text:'3', x:1460, y:830 }
+  ]},
+  { id:'t_celula_v', name:'14. Célula Vegetal rotulada', bg:'blanco', items:[
+    { type:'text', text:'Estructura de la Célula Vegetal', x:1000, y:100, size:52 },
+    { ref:'c_celula_v', x:860, y:640, s:7.2 },
+    { type:'stamp', text:'1', x:1460, y:430 }, { type:'stamp', text:'2', x:1460, y:630 }, { type:'stamp', text:'3', x:1460, y:830 }
+  ]},
+  { id:'t_circ_lab', name:'15. Ángulos en Circunferencia', bg:'milimetrado', items:[
+    { type:'text', text:'Ángulo del centro e inscrito', x:1000, y:100, size:50 },
+    { type:'lab_preset', preset:'circle_center', x:1000, y:650, s:1.3 }
+  ]},
+  { id:'t_pitagoras_lab', name:'16. Teorema de Pitágoras', bg:'milimetrado', items:[
+    { type:'text', text:'Calcula la hipotenusa (x)', x:1000, y:100, size:50 },
+    { type:'lab_preset', preset:'right_triangle', x:1000, y:660, s:1.3 }
   ]}
 ];
 
@@ -541,6 +577,8 @@ function buildItemSVG(it){
     else inner = `<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="8" fill="#fff" class="ee-stroke"/>`;
   } else if(it.type === 'stamp'){
     inner = `<circle cx="0" cy="0" r="30" fill="#2563eb" class="ee-stroke"/><text class="ee-text-el" x="0" y="12" text-anchor="middle" font-size="34" font-weight="bold" fill="#fff">${escXml(it.text)}</text>`;
+  } else if(it.type === 'custom_svg'){
+    inner = it.svg || '';
   } else if(it.type === 'group'){
     inner = (it.children||[]).map(c => buildItemSVG(c)).join('');
   }
@@ -653,6 +691,13 @@ function applyTemplate(tid){
     }
     if(cfg.type==='text') return { id:genId(), type:'text', label:cfg.text, text:cfg.text, x:cfg.x, y:cfg.y, scale:1, rot:0, fontSize:cfg.size||44, font:'Arial, Helvetica, sans-serif', color:'#0f172a' };
     if(cfg.type==='box') return { id:genId(), type:'box', kind:cfg.kind||'line', label:'Casilla', x:cfg.x, y:cfg.y, w:cfg.w||220, h:cfg.h||50, scale:1, rot:0 };
+    if(cfg.type==='stamp') return { id:genId(), type:'stamp', label:'Sello '+cfg.text, text:cfg.text, x:cfg.x, y:cfg.y, scale:1.2, rot:0 };
+    if(cfg.type==='lab_preset') {
+      const svg = cfg.preset === 'circle_center'
+        ? buildLabCircleSvg_('centro_inscrito', '150°', 'x')
+        : buildLabRightTriangleSvg_('5 cm', '12 cm', 'x = ?');
+      return { id:genId(), type:'custom_svg', label:cfg.preset, svg:svg, x:cfg.x, y:cfg.y, scale:cfg.s||1.2, rot:0 };
+    }
     return null;
   }).filter(Boolean);
   state.selectedIds = []; pushHistory(); renderAll(); toast(`Plantilla cargada: ${tpl.name}`);
@@ -895,21 +940,229 @@ if (IS_EMBED) {
   };
 }
 
+/* =====================================================================
+   LABORATORIO PARAMÉTRICO DE MATEMÁTICA, GEOMETRÍA Y CIENCIAS
+   ===================================================================== */
+function addCustomLabSvg(label, svgStr) {
+  const it = { id: genId(), type: 'custom_svg', label: label, svg: svgStr, x: state.W / 2, y: state.H / 2, scale: 1.25, rot: 0 };
+  state.items.push(it);
+  state.selectedIds = [it.id];
+  pushHistory();
+  renderItems();
+  toast('Insertado: ' + label);
+}
+
+function buildLabAngleSvg_(deg, label) {
+  const d = Math.max(5, Math.min(355, Number(deg) || 60));
+  const rad = (-d * Math.PI) / 180;
+  const r = 190;
+  const x2 = Math.round(r * Math.cos(rad));
+  const y2 = Math.round(r * Math.sin(rad));
+  const arcR = 54;
+  const ax = Math.round(arcR * Math.cos(rad));
+  const ay = Math.round(arcR * Math.sin(rad));
+  const largeArc = d > 180 ? 1 : 0;
+  const midRad = (-d / 2) * Math.PI / 180;
+  const lx = Math.round(86 * Math.cos(midRad));
+  const ly = Math.round(86 * Math.sin(midRad));
+  const arcHtml = d === 90
+    ? `<rect x="0" y="-34" width="34" height="34" fill="rgba(37,99,235,0.14)" stroke="#2563eb" stroke-width="3"/>`
+    : `<path d="M ${arcR} 0 A ${arcR} ${arcR} 0 ${largeArc} 0 ${ax} ${ay}" fill="none" stroke="#2563eb" stroke-width="4" class="ee-no-fill"/>`;
+
+  return `
+    <g transform="translate(-40, 50)">
+      ${arcHtml}
+      <line x1="0" y1="0" x2="${r}" y2="0" stroke="#1e293b" stroke-width="5" marker-end="url(#arr-end)"/>
+      <line x1="0" y1="0" x2="${x2}" y2="${y2}" stroke="#1e293b" stroke-width="5" marker-end="url(#arr-end)"/>
+      <circle cx="0" cy="0" r="6" class="ee-keep-black"/>
+      <text class="ee-text-el" x="${lx}" y="${ly+10}" text-anchor="middle" font-size="30" font-weight="bold" fill="#2563eb">${escXml(label || (d + '°'))}</text>
+    </g>
+  `;
+}
+
+function buildLabCircleSvg_(kind, valA, valB) {
+  const R = 175;
+  if (kind === 'dos_secantes') {
+    return `
+      <g>
+        <circle cx="-60" cy="0" r="${R}" fill="#eff6ff" stroke="#1e293b" stroke-width="4"/>
+        <circle cx="-60" cy="0" r="5" fill="#dc2626"/>
+        <text class="ee-text-el" x="-78" y="8" font-size="24" font-weight="bold" fill="#0f172a">O</text>
+        <line x1="250" y1="0" x2="-195" y2="-112" stroke="#1e293b" stroke-width="4"/>
+        <line x1="250" y1="0" x2="-195" y2="112" stroke="#1e293b" stroke-width="4"/>
+        <text class="ee-text-el" x="262" y="8" font-size="26" font-weight="bold" fill="#0f172a">P</text>
+        <text class="ee-text-el" x="180" y="10" font-size="26" font-weight="bold" fill="#dc2626">x</text>
+        <text class="ee-text-el" x="-265" y="10" font-size="26" font-weight="bold" fill="#2563eb">${escXml(valA || '144°')}</text>
+        <text class="ee-text-el" x="62" y="10" font-size="24" font-weight="bold" fill="#2563eb">${escXml(valB || '76°')}</text>
+      </g>
+    `;
+  }
+  if (kind === 'tangente_cuerda') {
+    return `
+      <g>
+        <circle cx="0" cy="0" r="${R}" fill="#eff6ff" stroke="#1e293b" stroke-width="4"/>
+        <circle cx="0" cy="0" r="5" fill="#dc2626"/>
+        <text class="ee-text-el" x="12" y="8" font-size="24" font-weight="bold" fill="#0f172a">O</text>
+        <line x1="-180" y1="${R}" x2="210" y2="${R}" stroke="#2563eb" stroke-width="4"/>
+        <line x1="0" y1="${R}" x2="145" y2="-98" stroke="#1e293b" stroke-width="4"/>
+        <text class="ee-text-el" x="54" y="${R-14}" font-size="28" font-weight="bold" fill="#dc2626">${escXml(valB || 'x')}</text>
+        <text class="ee-text-el" x="185" y="45" font-size="26" font-weight="bold" fill="#2563eb">${escXml(valA || '100°')}</text>
+      </g>
+    `;
+  }
+  if (kind === 'dos_cuerdas') {
+    return `
+      <g>
+        <circle cx="0" cy="0" r="${R}" fill="#eff6ff" stroke="#1e293b" stroke-width="4"/>
+        <line x1="-152" y1="-86" x2="140" y2="105" stroke="#1e293b" stroke-width="4"/>
+        <line x1="-130" y1="118" x2="145" y2="-98" stroke="#1e293b" stroke-width="4"/>
+        <text class="ee-text-el" x="28" y="8" font-size="28" font-weight="bold" fill="#dc2626">x</text>
+        <text class="ee-text-el" x="-210" y="18" font-size="26" font-weight="bold" fill="#2563eb">${escXml(valA || '86°')}</text>
+        <text class="ee-text-el" x="185" y="18" font-size="26" font-weight="bold" fill="#2563eb">${escXml(valB || '144°')}</text>
+      </g>
+    `;
+  }
+  // Por defecto: ángulo del centro e inscrito
+  return `
+    <g>
+      <circle cx="0" cy="0" r="${R}" fill="#eff6ff" stroke="#1e293b" stroke-width="4"/>
+      <circle cx="0" cy="0" r="5" fill="#dc2626"/>
+      <text class="ee-text-el" x="-24" y="-6" font-size="24" font-weight="bold" fill="#0f172a">O</text>
+      <line x1="0" y1="0" x2="-135" y2="112" stroke="#2563eb" stroke-width="4"/>
+      <line x1="0" y1="0" x2="135" y2="112" stroke="#2563eb" stroke-width="4"/>
+      <line x1="0" y1="${-R}" x2="-135" y2="112" stroke="#1e293b" stroke-width="4"/>
+      <line x1="0" y1="${-R}" x2="135" y2="112" stroke="#1e293b" stroke-width="4"/>
+      <text class="ee-text-el" x="0" y="54" text-anchor="middle" font-size="28" font-weight="bold" fill="#2563eb">${escXml(valA || '150°')}</text>
+      <text class="ee-text-el" x="0" y="-110" text-anchor="middle" font-size="28" font-weight="bold" fill="#dc2626">${escXml(valB || 'x')}</text>
+      <text class="ee-text-el" x="-160" y="130" font-size="24" font-weight="bold">A</text>
+      <text class="ee-text-el" x="148" y="130" font-size="24" font-weight="bold">B</text>
+      <text class="ee-text-el" x="-8" y="-186" font-size="24" font-weight="bold">C</text>
+    </g>
+  `;
+}
+
+function buildLabRightTriangleSvg_(catA, catB, hipC) {
+  return `
+    <g>
+      <polygon points="-150,110 170,110 -150,-120" fill="#fef3c7" stroke="#1e293b" stroke-width="5"/>
+      <rect x="-150" y="76" width="34" height="34" fill="none" stroke="#1e293b" stroke-width="3.5"/>
+      <text class="ee-text-el" x="-175" y="0" text-anchor="end" font-size="30" font-weight="bold" fill="#1e293b">${escXml(catA || 'a = 5 cm')}</text>
+      <text class="ee-text-el" x="10" y="152" text-anchor="middle" font-size="30" font-weight="bold" fill="#1e293b">${escXml(catB || 'b = 12 cm')}</text>
+      <text class="ee-text-el" x="45" y="-20" font-size="32" font-weight="bold" fill="#dc2626">${escXml(hipC || 'x = ?')}</text>
+    </g>
+  `;
+}
+
+function buildLabFractionSvg_(num, den, shape) {
+  const d = Math.max(2, Math.min(12, parseInt(den, 10) || 4));
+  const n = Math.max(0, Math.min(d, parseInt(num, 10) || 3));
+  if (shape === 'circle') {
+    const R = 130;
+    let slices = `<circle cx="0" cy="0" r="${R}" fill="#f8fafc" stroke="#1e293b" stroke-width="4"/>`;
+    for (let i = 0; i < d; i++) {
+      const a0 = (-Math.PI / 2) + (i * 2 * Math.PI) / d;
+      const a1 = (-Math.PI / 2) + ((i + 1) * 2 * Math.PI) / d;
+      const x0 = Math.round(R * Math.cos(a0)), y0 = Math.round(R * Math.sin(a0));
+      const x1 = Math.round(R * Math.cos(a1)), y1 = Math.round(R * Math.sin(a1));
+      const fill = i < n ? '#38bdf8' : '#ffffff';
+      slices += `<path d="M 0 0 L ${x0} ${y0} A ${R} ${R} 0 0 1 ${x1} ${y1} Z" fill="${fill}" stroke="#1e293b" stroke-width="3.5"/>`;
+    }
+    return `<g>${slices}</g>`;
+  }
+  const totalW = 420, h = 90, cellW = totalW / d;
+  let rects = '';
+  for (let i = 0; i < d; i++) {
+    rects += `<rect x="${-totalW/2 + i*cellW}" y="${-h/2}" width="${cellW}" height="${h}" fill="${i < n ? '#38bdf8' : '#ffffff'}" stroke="#1e293b" stroke-width="4"/>`;
+  }
+  return `<g>${rects}</g>`;
+}
+
+function buildLabNumberLineSvg_(minVal, maxVal) {
+  const minV = parseInt(minVal, 10) || 0;
+  const maxV = Math.max(minV + 2, Math.min(minV + 14, parseInt(maxVal, 10) || 10));
+  const count = maxV - minV;
+  const totalW = 560, step = totalW / count;
+  let s = `<line x1="${-totalW/2 - 24}" y1="0" x2="${totalW/2 + 24}" y2="0" stroke="#1e293b" stroke-width="5" marker-end="url(#arr-end)"/>`;
+  for (let i = 0; i <= count; i++) {
+    const x = -totalW/2 + i * step;
+    s += `<line x1="${x}" y1="-16" x2="${x}" y2="16" stroke="#1e293b" stroke-width="4"/>`;
+    s += `<text class="ee-text-el" x="${x}" y="48" text-anchor="middle" font-size="26" font-weight="bold" fill="#0f172a">${minV + i}</text>`;
+  }
+  return `<g>${s}</g>`;
+}
+
 function renderLib(){
   const grid = document.getElementById('libGrid'), pills = document.getElementById('catPills'), searchWrap = document.getElementById('searchWrap');
   if(activeTab === 'items'){
     searchWrap.style.display = 'flex'; pills.style.display = 'flex'; grid.className = 'lib-grid';
+    grid.style.display = ''; grid.style.flexDirection = ''; grid.style.gap = '';
     pills.innerHTML = CATEGORIES.map(c=>`<button class="${activeCat===c.id?'active':''}" data-cat="${c.id}">${c.name}</button>`).join('');
     pills.querySelectorAll('button').forEach(b=> b.onclick=()=>{ activeCat=b.dataset.cat; renderLib(); });
     const q = searchQ.trim().toLowerCase();
     const list = LIBRARY.filter(it=> (activeCat==='all' || it.category===activeCat) && (!q || (it.name+' '+it.tags+' '+it.category).toLowerCase().includes(q)));
     grid.innerHTML = list.map(it=>`<div class="lib-card" data-ref="${it.id}"><svg viewBox="0 0 ${it.w} ${it.h}">${it.svg}</svg><span>${it.name}</span></div>`).join('');
     grid.querySelectorAll('.lib-card').forEach(c=> c.onclick=()=>addLibItem(c.dataset.ref));
+  } else if(activeTab === 'lab'){
+    searchWrap.style.display = 'none'; pills.style.display = 'none'; grid.className = '';
+    grid.style.display = 'flex'; grid.style.flexDirection = 'column'; grid.style.gap = '10px';
+    grid.innerHTML = `
+      <div class="panel-sec">
+        <h4>📐 Ángulo exacto</h4>
+        <div class="row"><label>Grados</label><input type="number" id="labAngDeg" min="5" max="355" value="60"></div>
+        <div class="row"><label>Etiqueta</label><input type="text" id="labAngLbl" value="60°" placeholder="Ej: α, x, 90°"></div>
+        <button class="primary" id="btnAddLabAngle" style="justify-content:center;">➕ Insertar ángulo</button>
+      </div>
+
+      <div class="panel-sec">
+        <h4>⭕ Ángulos en Circunferencia</h4>
+        <div class="row"><label>Caso</label>
+          <select id="labCircKind">
+            <option value="centro_inscrito">Centro e inscrito</option>
+            <option value="dos_secantes">Dos secantes (exterior)</option>
+            <option value="tangente_cuerda">Tangente y cuerda</option>
+            <option value="dos_cuerdas">Dos cuerdas (interior)</option>
+          </select>
+        </div>
+        <div class="row"><label>Dato 1</label><input type="text" id="labCircA" value="150°"></div>
+        <div class="row"><label>Dato 2</label><input type="text" id="labCircB" value="x"></div>
+        <button class="primary" id="btnAddLabCircle" style="justify-content:center;">➕ Insertar circunferencia</button>
+      </div>
+
+      <div class="panel-sec">
+        <h4>🔺 Triángulo Rectángulo / Pitágoras</h4>
+        <div class="row"><label>Cateto a</label><input type="text" id="labTriA" value="5 cm"></div>
+        <div class="row"><label>Cateto b</label><input type="text" id="labTriB" value="12 cm"></div>
+        <div class="row"><label>Hipoten.</label><input type="text" id="labTriC" value="x = ?"></div>
+        <button class="primary" id="btnAddLabTri" style="justify-content:center;">➕ Insertar triángulo</button>
+      </div>
+
+      <div class="panel-sec">
+        <h4>🥧 Fracción visual (Básica)</h4>
+        <div class="row"><label>Frac.</label><input type="number" id="labFracN" min="0" max="12" value="3" style="width:55px;"> / <input type="number" id="labFracD" min="2" max="12" value="4" style="width:55px;"></div>
+        <div class="row"><label>Forma</label>
+          <select id="labFracShape"><option value="bar">Barra dividida</option><option value="circle">Círculo / Torta</option></select>
+        </div>
+        <button class="primary" id="btnAddLabFrac" style="justify-content:center;">➕ Insertar fracción</button>
+      </div>
+
+      <div class="panel-sec">
+        <h4>📏 Recta numérica</h4>
+        <div class="row"><label>Desde</label><input type="number" id="labNlMin" value="0" style="width:65px;"><label style="min-width:34px;">Hasta</label><input type="number" id="labNlMax" value="10" style="width:65px;"></div>
+        <button class="primary" id="btnAddLabNl" style="justify-content:center;">➕ Insertar recta</button>
+      </div>
+    `;
+    document.getElementById('btnAddLabAngle').onclick = () => addCustomLabSvg('Ángulo ' + document.getElementById('labAngDeg').value + '°', buildLabAngleSvg_(document.getElementById('labAngDeg').value, document.getElementById('labAngLbl').value));
+    document.getElementById('btnAddLabCircle').onclick = () => addCustomLabSvg('Circunferencia', buildLabCircleSvg_(document.getElementById('labCircKind').value, document.getElementById('labCircA').value, document.getElementById('labCircB').value));
+    document.getElementById('btnAddLabTri').onclick = () => addCustomLabSvg('Triángulo rectángulo', buildLabRightTriangleSvg_(document.getElementById('labTriA').value, document.getElementById('labTriB').value, document.getElementById('labTriC').value));
+    document.getElementById('btnAddLabFrac').onclick = () => addCustomLabSvg('Fracción ' + document.getElementById('labFracN').value + '/' + document.getElementById('labFracD').value, buildLabFractionSvg_(document.getElementById('labFracN').value, document.getElementById('labFracD').value, document.getElementById('labFracShape').value));
+    document.getElementById('btnAddLabNl').onclick = () => addCustomLabSvg('Recta numérica', buildLabNumberLineSvg_(document.getElementById('labNlMin').value, document.getElementById('labNlMax').value));
   } else if(activeTab === 'bgs'){
+    grid.style.display = ''; grid.style.flexDirection = ''; grid.style.gap = '';
     searchWrap.style.display = 'none'; pills.style.display = 'none'; grid.className = 'lib-grid wide';
     grid.innerHTML = BACKGROUNDS.map(b=>`<div class="lib-card bg-card" data-bg="${b.id}"><svg viewBox="0 0 200 124">${b.svg(200,124)}</svg><span>${b.name}</span></div>`).join('');
     grid.querySelectorAll('.lib-card').forEach(c=> c.onclick=()=>{ state.bgId=c.dataset.bg; pushHistory(); renderBg(); toast('Fondo cambiado'); });
   } else {
+    grid.style.display = ''; grid.style.flexDirection = ''; grid.style.gap = '';
     searchWrap.style.display = 'none'; pills.style.display = 'none'; grid.className = 'lib-grid wide';
     grid.innerHTML = TEMPLATES.map(t=>`<div class="lib-card" data-tpl="${t.id}" style="padding:12px 6px;"><span style="font-size:20px;">✨</span><span style="font-weight:600;font-size:11.5px;">${t.name}</span></div>`).join('');
     grid.querySelectorAll('.lib-card').forEach(c=> c.onclick=()=>applyTemplate(c.dataset.tpl));
