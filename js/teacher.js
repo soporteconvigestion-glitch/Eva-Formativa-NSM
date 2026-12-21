@@ -657,8 +657,20 @@ window.TeacherModule = (function () {
 
         state.draft = res;
         state.editingQId = null;
+
+        // Auto-recorte automático de figuras desde el PDF (0 clics del docente)
+        let croppedCount = 0;
+        if (state.uploadedPdfBase64 && res.mazo && Array.isArray(res.mazo.preguntas)) {
+          croppedCount = await autoCropPdfFigures_(res.mazo.preguntas);
+        }
+
         state.wizardStep = 3;
-        window.API.toast('Borrador generado y validado. Revise las tarjetas antes de publicar.', 'success');
+        window.API.toast(
+          croppedCount > 0
+            ? 'Borrador generado con ' + croppedCount + ' figura(s) recortadas automáticamente de tu PDF.'
+            : 'Borrador generado y validado. Revise las tarjetas antes de publicar.',
+          'success'
+        );
         renderWizard();
       } catch (err) {
         window.API.toast(err.message, 'error');
@@ -1330,6 +1342,9 @@ window.TeacherModule = (function () {
       }, { loadingText: 'Regenerando únicamente este ítem...' });
 
       preguntas[idx] = res.pregunta;
+      if (state.uploadedPdfBase64 && res.pregunta) {
+        await autoCropPdfFigures_([res.pregunta]);
+      }
       window.API.toast('Ítem regenerado correctamente.', 'success');
       renderWizardStep3();
     } catch (err) {
@@ -1638,6 +1653,84 @@ window.TeacherModule = (function () {
   /* ==========================================================================
    * VISTA PREVIA EN TELÉFONO (SIMULADOR COMO ESTUDIANTE — 0 TOKENS / 0 INTENTOS)
    * ========================================================================== */
+
+  /**
+   * Recorta automáticamente en el navegador las figuras indicadas por Gemini
+   * (pdf_pagina + pdf_recorte [ymin, xmin, ymax, xmax] en escala 0..1000)
+   * usando PDF.js sin que el docente tenga que recortar manualmente.
+   */
+  async function autoCropPdfFigures_(preguntas) {
+    if (!state.uploadedPdfBase64 || typeof window.pdfjsLib === 'undefined') return 0;
+    const candidates = (preguntas || []).filter(function (q) {
+      return q && !q.figura_imagen && q.pdf_pagina > 0 && Array.isArray(q.pdf_recorte) && q.pdf_recorte.length === 4;
+    });
+    if (candidates.length === 0) return 0;
+
+    window.API.showLoading('Recortando automáticamente las figuras de tu guía PDF...');
+    try {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+      const cleanB64 = state.uploadedPdfBase64.indexOf(',') !== -1
+        ? state.uploadedPdfBase64.split(',')[1]
+        : state.uploadedPdfBase64;
+      const rawBin = atob(cleanB64);
+      const bytes = new Uint8Array(rawBin.length);
+      for (let i = 0; i < rawBin.length; i++) bytes[i] = rawBin.charCodeAt(i);
+
+      const pdfDoc = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+      const pageCanvasCache = {};
+      let cropped = 0;
+
+      for (let c = 0; c < candidates.length; c++) {
+        const q = candidates[c];
+        const pNum = Math.min(pdfDoc.numPages, Math.max(1, parseInt(q.pdf_pagina, 10) || 1));
+
+        if (!pageCanvasCache[pNum]) {
+          const page = await pdfDoc.getPage(pNum);
+          const viewport = page.getViewport({ scale: 1.6 });
+          const cv = document.createElement('canvas');
+          cv.width = viewport.width;
+          cv.height = viewport.height;
+          await page.render({ canvasContext: cv.getContext('2d'), viewport: viewport }).promise;
+          pageCanvasCache[pNum] = cv;
+        }
+
+        const srcCv = pageCanvasCache[pNum];
+        const box = q.pdf_recorte; // [ymin, xmin, ymax, xmax] en 0..1000
+        const pad = 16; // margen suave (~1.6%) para no cortar etiquetas o números de ángulos
+        const y0 = Math.max(0, (box[0] - pad) / 1000) * srcCv.height;
+        const x0 = Math.max(0, (box[1] - pad) / 1000) * srcCv.width;
+        const y1 = Math.min(1, (box[2] + pad) / 1000) * srcCv.height;
+        const x1 = Math.min(1, (box[3] + pad) / 1000) * srcCv.width;
+        const rw = x1 - x0;
+        const rh = y1 - y0;
+        if (rw < 24 || rh < 24) continue;
+
+        const targetW = Math.min(500, Math.round(rw));
+        const scale = targetW / rw;
+        const targetH = Math.round(rh * scale);
+
+        const outCv = document.createElement('canvas');
+        outCv.width = targetW;
+        outCv.height = targetH;
+        const outCtx = outCv.getContext('2d');
+        outCtx.fillStyle = '#FFFFFF';
+        outCtx.fillRect(0, 0, targetW, targetH);
+        outCtx.drawImage(srcCv, x0, y0, rw, rh, 0, 0, targetW, targetH);
+
+        q.figura_imagen = outCv.toDataURL('image/jpeg', 0.80);
+        q.figura_svg = '';
+        cropped += 1;
+      }
+
+      return cropped;
+    } catch (err) {
+      return 0;
+    } finally {
+      window.API.hideLoading();
+    }
+  }
 
   function openPdfCropperModal_(targetQuestion) {
     if (!state.uploadedPdfBase64) {
